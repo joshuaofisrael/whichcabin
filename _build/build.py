@@ -20,6 +20,7 @@ ADDED2 = "2026-11-18"  # second ship batch (Mariner and Adventure of the Seas): 
 ADDED3 = "2026-11-19"  # AdSense readiness, Freedom refresh, Mariner/Adventure differentiation
 ADDED4 = "2026-11-20"  # Celebration and Jubilee re-check; Freedom/Mariner split; Virgin and Disney hubs
 ADDED5 = "2026-11-22"  # article thumbnails and new guides held for images
+LAYOUT_DATE = "2026-12-06"  # editorial date of the shared-layout notes. Not a new deck-plan check.
 ADSENSE_PUB = "ca-pub-5681559774142917"
 MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 def humandate(iso):
@@ -266,6 +267,221 @@ def decks_word(nums): return ("deck " if len(nums) == 1 else "decks ") + rng(num
 def ship_by(slug): return next(x for x in SHIPS if x["slug"] == slug)
 def ship_path(s): return f'/ships/{s["slug"]}/'
 
+def _plain(text):
+    """New prose must not contain a hyphen or a dash. URLs are added later, in markup."""
+    if any(ch in text for ch in "-–—"):
+        raise SystemExit("hyphen or dash in new prose: " + text)
+    return text
+
+def _linkify(text):
+    _plain(text)
+    for s in sorted(SHIPS, key=lambda x: len(x["name"]), reverse=True):
+        text = text.replace(s["name"], f'<a href="{u(ship_path(s))}">{E(s["name"])}</a>')
+    return text
+
+def _no_hyphen_visible(fragment):
+    text = html.unescape(re.sub(r"<[^>]+>", " ", fragment))
+    if any(ch in text for ch in "-–—"):
+        raise SystemExit("hyphen or dash in new prose: " + " ".join(text.split()))
+
+def _exact_clusters(members):
+    order, groups = [], {}
+    for s in members:
+        key = tuple(s["notes"])
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(s)
+    order.sort(key=lambda k: (len(k), next(i for i, ship in enumerate(SHIPS) if ship["slug"] == groups[k][0]["slug"])))
+    return [groups[k] for k in order]
+
+def _names(ships):
+    return join_names(s["name"] for s in ships)
+
+def quiet_of(s):
+    if "_quiet" in s:
+        return list(s["_quiet"])
+    cab = [r for r in analyse(s) if r["cabin"] and r["status"] == "quiet"]
+    return [r["num"] for r in cab]
+
+def _quiet_phrase(nums):
+    if not nums:
+        return "no deck fully enclosed by cabin decks"
+    return decks_word(nums)
+
+def quiet_sentences(members):
+    groups, index = [], {}
+    for s in members:
+        key = tuple(quiet_of(s))
+        if key not in index:
+            index[key] = []
+            groups.append(key)
+        index[key].append(s)
+    if len(groups) == 1:
+        nums = groups[0]
+        where = "On these pages" if len(members) > 1 else "On this page"
+        if not nums:
+            sent = f"{where} the deck noise map marks no deck fully enclosed by cabin decks."
+        elif len(members) > 1:
+            sent = f"{where} the deck noise map marks the same quiet cabin decks: {decks_word(nums)}."
+        else:
+            kind = "quiet cabin deck" if len(nums) == 1 else "quiet cabin decks"
+            sent = f"{where} the deck noise map marks {decks_word(nums)} as the {kind}."
+        return [_plain(sent)]
+    bits = ["The deck noise map is calculated separately for each ship from that ship's own deck listing."]
+    for key in groups:
+        names = _names(index[key])
+        verb = "shows" if len(index[key]) == 1 else "show"
+        bits.append(f"{names} {verb} {_quiet_phrase(key)}.")
+    return [_plain(b) for b in bits]
+
+def who_sentences(members):
+    """Who shares the note text. No why, no noise map."""
+    label = members[0]["layout_label"]
+    _plain(label)
+    clusters = _exact_clusters(members)
+    sentences = []
+    if len(clusters) == 1:
+        names = _names(clusters[0])
+        if len(clusters[0]) == 1:
+            sentences.append(f"{names} is the only ship on this site with these {label}.")
+        else:
+            sentences.append(f"{names} share these {label}.")
+            sentences.append("The quiet deck tips on those pages are the same text, because they are one shared note set.")
+    else:
+        base_notes = min((c[0]["notes"] for c in clusters), key=len)
+        prefix_ok = all(c[0]["notes"][:len(base_notes)] == list(base_notes) or c[0]["notes"][:len(base_notes)] == base_notes for c in clusters)
+        base_clusters = [c for c in clusters if len(c[0]["notes"]) == len(base_notes)]
+        extra_clusters = [c for c in clusters if len(c[0]["notes"]) > len(base_notes)]
+        if prefix_ok and len(base_clusters) == 1 and extra_clusters:
+            base = base_clusters[0]
+            bnames = _names(base)
+            if len(base) == 1:
+                sentences.append(f"{bnames} uses these {label} with no extra tip.")
+            else:
+                sentences.append(f"{bnames} share these {label} with no extra tip.")
+            for c in extra_clusters:
+                cnames = _names(c)
+                if len(c) == 1:
+                    sentences.append(f"{cnames} starts from those notes and adds tips that appear only on that page.")
+                else:
+                    sentences.append(f"{cnames} start from those notes and share the extra tips on their pages.")
+        else:
+            for c in clusters:
+                cnames = _names(c)
+                if len(c) == 1:
+                    sentences.append(f"{cnames} has its own version of these {label}.")
+                else:
+                    sentences.append(f"{cnames} share an identical version of these {label}.")
+            sentences.append("They share the class notes up to the extra tip on each page. That extra tip is the only difference in the cabin tips.")
+    classes = []
+    seen = []
+    for s in members:
+        cls = s["facts"].get("cls")
+        if not cls or cls in seen:
+            if cls and cls in seen:
+                classes[seen.index(cls)][1].append(s)
+            continue
+        seen.append(cls)
+        classes.append((cls, [s]))
+    if len(classes) > 1:
+        for cls, owners in classes:
+            _plain(cls)
+            onames = _names(owners)
+            if len(owners) == 1:
+                sentences.append(f"{onames} is listed as {cls}.")
+            else:
+                sentences.append(f"{onames} are listed as {cls}.")
+    return [_plain(snt) for snt in sentences]
+
+def layout_sentences(members):
+    """Plain sentences, no hyphens. Names which ships share one note set and why."""
+    why = members[0]["layout_why"]
+    _plain(why)
+    if not why.endswith("."):
+        why += "."
+    return who_sentences(members) + [_plain(why)] + quiet_sentences(members)
+
+def other_class_sentence(s):
+    """Same recorded class name, different note set. Does not invent a deck difference."""
+    cls = s["facts"].get("cls")
+    if not cls:
+        return ""
+    _plain(cls)
+    others = [o for o in SHIPS if o["line"] == s["line"] and o["facts"].get("cls") == cls and o["layout"] != s["layout"]]
+    if not others:
+        return ""
+    order, groups = [], {}
+    for o in others:
+        if o["layout"] not in groups:
+            groups[o["layout"]] = []
+            order.append(o["layout"])
+        groups[o["layout"]].append(o)
+    sentences = []
+    if len(order) == 1:
+        sentences.extend(who_sentences(groups[order[0]]))
+        sentences.append(f"They are also listed as {cls}.")
+    else:
+        names = _names(others)
+        verb = "is" if len(others) == 1 else "are"
+        sentences.append(f"{names} {verb} also listed as {cls}.")
+        for key in order:
+            sentences.extend(who_sentences(groups[key]))
+    return " ".join(_plain(snt) for snt in sentences)
+
+def layout_section(s):
+    members = [o for o in SHIPS if o["layout"] == s["layout"]]
+    extra = other_class_sentence(s)
+    sents = layout_sentences(members) + ([extra] if extra else [])
+    if len(members) > 1:
+        heading = "Which ships share this layout"
+    elif extra:
+        heading = "Same class, separate cabin tips"
+    else:
+        heading = "Cabin tips only on this ship"
+    _plain(heading)
+    body = "<p>" + " ".join(_linkify(x) for x in sents) + "</p>"
+    frag = f"<h2>{heading}</h2>{body}"
+    _no_hyphen_visible(frag)
+    return frag
+
+def official_plan_note(s, L, chk_h):
+    label = f'{L["name"]} deck plans for {s["name"]}'
+    _plain(f"Official deck plan: {label}. Last checked {chk_h}.")
+    frag = f'<p class="note">Official deck plan: {link((label, s["official"]))}. Last checked {E(chk_h)}.</p>'
+    _no_hyphen_visible(frag)
+    return frag
+
+def _layout_groups(ss):
+    order, groups = [], {}
+    for s in ss:
+        if s["layout"] not in groups:
+            groups[s["layout"]] = []
+            order.append(s["layout"])
+        groups[s["layout"]].append(s)
+    return [(k, groups[k]) for k in order]
+
+def _line_share_html(L, ss):
+    intro = _plain(
+        "A shared layout here means the ship pages use one note set, written from deck by deck listings that place the same venues on the same decks. "
+        "The groups below name those ships. Extra tips stay on the ship page that owns them. "
+        "The deck noise map is still calculated ship by ship, and each group says when those quiet decks match."
+    )
+    tail = _plain(
+        "Each ship page links the official deck plan and shows the date the deck listings were last checked. "
+        "Those dates are the dates already stored for each ship. The deck plans were not opened again on 6 Dec 2026."
+    )
+    parts = [f"<h2>Which {E(L['short'])} ships share a layout</h2>", f"<p>{_linkify(intro)}</p>"]
+    for key, members in _layout_groups(ss):
+        label = members[0]["layout_label"]
+        _plain(label)
+        parts.append(f"<h3>{E(label)}</h3>")
+        parts.append("<p>" + " ".join(_linkify(snt) for snt in layout_sentences(members)) + "</p>")
+    parts.append(f'<p class="note">{tail}</p>')
+    frag = "\n".join(parts)
+    _no_hyphen_visible(frag)
+    return frag + "\n"
+
 def deck_chart(A, s):
     rows = []
     for r in reversed(A):
@@ -325,6 +541,10 @@ def ship_page(s):
     faqs.append((f'How many decks have cabins on {s["name"]}?', f'{len(cab)} decks have passenger cabins: {rng([r["num"] for r in cab])}, based on the deck-by-deck listing of the current deck plan. Check the line\'s official deck plan for the exact cabin numbers on each deck.'))
     faqs.append((f'Is a balcony worth it on {s["name"]}?', 'A balcony helps most on scenic or warm-weather itineraries and for anyone prone to seasickness, because a horizon view reduces symptoms. Check the category name first: inward-facing, promenade-view and partial-view balconies cost less but do not give a clear sea view.'))
     faqs = list(SHIP_FAQS.get(s["slug"], [])) + faqs
+    share_members = [o for o in SHIPS if o["layout"] == s["layout"]]
+    share_extra = other_class_sentence(s)
+    share_sents = layout_sentences(share_members) + ([share_extra] if share_extra else [])
+    faqs.insert(0, (f'Which ships share cabin tips with {s["name"]}?', " ".join(share_sents)))
     sis = "".join(f'<li><a href="{u(ship_path(ship_by(x)))}">{E(ship_by(x)["name"])}</a></li>' for x in s["sister"])
     srcs = [(f'{L["name"]}: official {s["name"]} deck plans', s["official"]), (f'CruiseMapper: {s["name"]} deck plans (deck-by-deck listing)', DECKS[s["cm"]]["index"]), fsrc]
     if fsrc is not wiki: srcs.append(wiki)
@@ -347,6 +567,8 @@ def ship_page(s):
         extra_html = (f'<h2>What is different on {E(s["name"])}</h2>{extra_html}'
                       f'<p>The dates above were checked {chk_h}.{sib}{fam} The deck method is the same one in <a href="{u("/guides/quietest-cruise-cabins/")}">quietest cabin decks</a> and <a href="{u("/guides/cruise-cabins-to-avoid/")}">cabins to avoid</a>, and the order of decisions is in <a href="{u("/guides/how-to-choose-a-cruise-cabin/")}">how to choose a cabin</a>.</p>\n')
         byline_html = f'<p class="byline">By the Which Cabin editorial team. Sources and the checked date are at the bottom of the page. <a href="{u("/methodology/")}">How we check a ship</a>.</p>\n'
+    else:
+        byline_html = f'<p class="byline">By the Which Cabin editorial team. <a href="{u("/methodology/")}">How we check a ship</a>.</p>\n'
     mid_reads = next_reads(ship_path(s), _ship_read_items(s), "Keep reading") if engage else ""
     end_reads = next_reads(ship_path(s), _ship_read_items(s), "Next reads") if engage else ""
     compare = compare_box(s) if engage else ""
@@ -355,6 +577,7 @@ def ship_page(s):
     body = f'''<article class="prose wide"><h1>Which cabin to book on {E(s["name"])}</h1>
 {hero}
 <p class="sub">{E(" · ".join(sub_bits))}</p>
+{official_plan_note(s, L, chk_h)}
 <div class="answer"><p><strong>Quick answer</strong></p><ul>{"".join(qa)}</ul></div>
 {byline_html}<p>{E(s["name"])} has {len(cab)} decks with passenger cabins. Below is our deck noise map, which marks every deck by what is on it and what is directly above and below, followed by ship-specific tips and the cabins to think twice about. It is a planning shortcut: the line's own deck plan is always the final word on any cabin number.</p>
 {deck_chart(A, s)}
@@ -367,7 +590,8 @@ def ship_page(s):
 <li><strong>Views:</strong> an outward-facing balcony on a quiet deck. Avoid any category the line labels as partial or obstructed view.</li>
 <li><strong>Budget:</strong> an interior cabin on a quiet deck gives the best sleep for the money; the deck matters more than the category for noise.</li></ul>
 {mid_reads}
-{extra_html}<h2>{E(s["name"])} tips</h2>{notes}
+{extra_html}{layout_section(s)}
+<h2>{E(s["name"])} tips</h2>{notes}
 <h2>Cabins to think twice about</h2><ul>{"".join(avoid)}</ul>
 <h2>{E(s["name"])} at a glance</h2><div class="tablewrap"><table class="stats"><tbody>{"".join(fr)}</tbody></table></div>
 <p class="note">Ship facts from {link(fsrc)}. Cabin decks and deck contents from the deck-by-deck listing on CruiseMapper, checked against the {E(L["short"])} deck plan page.</p>
@@ -376,11 +600,12 @@ def ship_page(s):
 <section class="sources" aria-labelledby="src-h"><h2 id="src-h">Sources</h2><ul>{"".join(f"<li>{link(x)}</li>" for x in srcs)}</ul>
 <p class="note">Retrieved {chk_h}. Which Cabin is not affiliated with {E(L["name"])}. Deck layouts and cabin categories can change after refits; always confirm on the line's current deck plan before booking. See <a href="{u('/methodology/')}">how we build these pages</a>.</p></section>
 {end_reads}{related_block}</article>'''
-    ld = [{"@context": "https://schema.org", "@type": "Article", "headline": f'Which cabin to book on {s["name"]}', "dateModified": chk, "datePublished": published,
+    page_modified = LAYOUT_DATE if LAYOUT_DATE > chk else chk
+    ld = [{"@context": "https://schema.org", "@type": "Article", "headline": f'Which cabin to book on {s["name"]}', "dateModified": page_modified, "datePublished": published,
            "author": {"@type": "Organization", "name": BRAND, "url": BASE_URL}, "publisher": {"@type": "Organization", "name": BRAND, "url": BASE_URL, "logo": {"@type": "ImageObject", "url": url("/logo.png")}},
            "mainEntityOfPage": url(path), "about": {"@type": "Thing", "name": s["name"]}},
           {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faqs]}]
-    write(path, page(path, title, desc, body, ld, [("/", "Home"), ("/ships/", "Ships"), ("/lines/" + s["line"] + "/", L["short"]), (path, s["name"])], modified=chk, og_type="article"))
+    write(path, page(path, title, desc, body, ld, [("/", "Home"), ("/ships/", "Ships"), ("/lines/" + s["line"] + "/", L["short"]), (path, s["name"])], modified=page_modified, og_type="article"))
     s["_quiet"] = qn; s["_cab"] = [r["num"] for r in cab]; s["_pool"] = [r["num"] for r in under_pool]
 
 def ships_index():
@@ -508,9 +733,35 @@ def line_pages():
             (f'Do these {L["short"]} ships share cabin decks?', "Ships of the same class share a layout, so the same decks tend to be quiet or noisy on sister ships. Open a ship for its deck noise map."),
         ]
         h1 = f'{L["name"]}: which cabin to book'
+        share_html = _line_share_html(L, ss) if k in ("royal-caribbean", "carnival", "norwegian", "msc") else ""
+        if share_html:
+            faqs[2] = (
+                f'Which {L["short"]} ships share the same cabin tips?',
+                _plain("The section above names each group. Tips match when pages share one note set taken from deck by deck listings that place the same venues on the same decks. Extra tips stay on the ship page that owns them."),
+            )
         line_extra, line_faqs = _line_bundle(k)
         if line_faqs:
             faqs = line_faqs + faqs
+        if k in ("celebrity", "holland-america", "princess"):
+            line_modified = ADDED5
+            published = ADDED
+        elif line_extra:
+            line_modified = ADDED4
+            published = ADDED
+        elif k == "royal-caribbean":
+            line_modified = ADDED2
+            published = None
+        else:
+            line_modified = ADDED
+            published = None
+        if share_html:
+            published = published or line_modified
+            line_modified = LAYOUT_DATE
+            line_extra = share_html + (line_extra or "")
+        if share_html:
+            lead_tail = " " + _plain("The section below names which ships use the same cabin tips and which ships add tips of their own.")
+        else:
+            lead_tail = " Ships of the same class share a layout, so the same decks tend to be quiet or noisy across sister ships."
         byline = compare = mid_reads = end_reads = ""
         if line_extra:
             byline = f'<p class="byline">By the Which Cabin editorial team. <a href="{u("/methodology/")}">How we check a ship</a>.</p>'
@@ -519,12 +770,10 @@ def line_pages():
             mid_reads = next_reads(p, _line_reads(ss), "Keep reading")
             end_reads = next_reads(p, _line_reads(ss), "Next reads")
         hero = hero_figure("cruise-hump-cabin.jpg", "Daylit cruise balcony cabin with a wider opening onto the sea, no people and no logos")
-        body = f'''<h1>{E(h1)}</h1>{byline}{hero}<p class="answer">Cabin guides for {len(ss)} {E(L["short"])} ships{E(klass)}. Ships of the same class share a layout, so the same decks tend to be quiet or noisy across sister ships.</p>
+        body = f'''<h1>{E(h1)}</h1>{byline}{hero}<p class="answer">Cabin guides for {len(ss)} {E(L["short"])} ships{E(klass)}.{lead_tail}</p>
 {line_extra}{compare}<ul class="cards">{items}</ul>{mid_reads}<p class="note">Official fleet pages: {link((L["name"] + " ships", L["url"]))}. Which Cabin is independent and not affiliated with {E(L["name"])}.</p>
 {faq_block(faqs)}{end_reads}{related(p) if not line_extra else ""}'''
         desc = f'Which {L["short"]} cabin should I book? Quiet decks, seasickness picks and cabins to avoid on {len(ss)} ships, including {ss[0]["name"]}.'
-        line_modified = ADDED5 if k in ("celebrity", "holland-america", "princess") else (ADDED4 if line_extra else (ADDED2 if k == "royal-caribbean" else ADDED))
-        published = ADDED if line_extra else None
         write(p, page(p, f'Which {L["short"]} Cabin Should I Book', desc, body, [article_ld(h1, p, line_modified, published), faq_ld(faqs)], [("/", "Home"), ("/lines/", "Cruise lines"), (p, L["short"])], modified=line_modified, og_type="article"))
         cards.append(f'<li class="card"><h2><a href="{u(p)}">{E(L["name"])}</a></h2><p>{", ".join(E(s["name"]) for s in ss)}</p></li>')
     faqs = [
@@ -823,7 +1072,8 @@ def about_legal():
 <h2>Ship facts</h2><p>Class, builder, entry into service, gross tonnage and guest capacity come from each ship's Wikipedia infobox (which cites registers and line fact sheets) or the line's own pages, as credited on each page. If a figure was missing or unclear, we left it out.</p>
 <h2>General advice</h2><p>Motion advice follows the <a href="{CDC[1]}" rel="nofollow noopener">CDC Yellow Book chapter on motion sickness</a>. Other tips (noise from pool decks, elevators, connecting doors, partial-view categories) are our general guidance, not cruise line rules.</p>
 <h2>What we do not do</h2><p>We do not copy deck plan images or cruise line text. Diagrams on this site are our own. We do not publish prices or availability, which change daily.</p>
-<h2>Updates</h2><p>Ships get refitted and categories change. <a href="{u('/contact/')}">Report an error</a> and we will re-check the source.</p>''', "Sources and methods", modified=ADDED4)
+<h2>Shared layouts</h2><p>Where sister ships use the same cabin tips, the ship page names those ships and says why the text matches. The tips match because those pages share one note set taken from deck by deck listings that place the same venues on the same decks. Each ship page links the cruise line deck plan and shows the date those listings were last checked. The class notes added on 6 Dec 2026 did not reopen the deck plans. The checked date on each page is the date already stored for that ship.</p>
+<h2>Updates</h2><p>Ships get refitted and categories change. <a href="{u('/contact/')}">Report an error</a> and we will re-check the source.</p>''', "Sources and methods", modified=LAYOUT_DATE)
     simple("/image-policy/", f"Image Policy | {BRAND}", "How Which Cabin creates and credits images and diagrams.", "Image policy", f'''
 <p>Last updated {TODAY_H}.</p><h2>Diagrams</h2><p>Deck noise maps and charts on Which Cabin are original diagrams generated by us from cited facts. They are not copies of any cruise line's deck plan artwork.</p>
 <h2>Photos</h2><p>We do not use cruise line photos or deck plan images without permission. Article thumbnails are original AI-generated news-photo style images hosted on this site under <code>/assets/</code>, including <code>/assets/connecting-cruise-cabins.jpg</code>, <code>/assets/cruise-hump-cabin.jpg</code>, <code>/assets/cruise-cabin-keycard-door.jpg</code> and <code>/assets/cabins-for-five.jpg</code>.</p>

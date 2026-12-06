@@ -544,3 +544,120 @@ SHIPS = [
  dict(slug="nieuw-amsterdam", name="Nieuw Amsterdam", line="holland-america", cm="ms-Nieuw-Amsterdam-559", official=HAL.format("nieuw-amsterdam/4"), wiki="MS_Nieuw_Amsterdam_(2009)",
       facts=dict(cls="Signature class", builder="Fincantieri", service="July 2010", gt="86,700", guests="2,106"), notes=SIGNATURE, sister=["eurodam"], checked="2026-11-16"),
 ]
+
+# Which ships share a note set. The why text is a paraphrase of that note set.
+# No hyphens or dashes in label or why: those strings are published as prose.
+# A ship matches the longest base that is a prefix of its notes. Ships whose
+# notes are not based on a shared list are in UNIQUE_LAYOUT.
+LAYOUTS = [
+ ("icon", "Icon class notes", ICON,
+  "The shared notes put Surfside at the stern on deck 7, inward facing balconies on the upper decks, and cabins on decks 3 and 4 beside the Music Hall, the main dining room, the casino and Absolute Zero."),
+ ("oasis", "Oasis class notes", OASIS,
+  "The shared notes cover inward facing balconies over Central Park and the Boardwalk, promenade view interiors on deck 7, forward cabins on deck 7 over the gym, and AquaTheater suites at the stern."),
+ ("quantum", "Quantum class notes", QUANTUM,
+  "The shared notes put the casino on deck 3, deck 6 above Two70, kids areas on deck 11, deck 13 directly under the pool deck, and North Star on deck 16."),
+ ("freedom", "Freedom class notes", FREEDOM,
+  "The shared notes put cabins beside the ice rink on deck 2, beside Studio B on deck 3, and on decks 11 and 12 with the lido, the spa and the kids and teen areas. Voyager class ships use a separate note set, also written around an ice rink on deck 2, Studio B on deck 3, and the lido on the upper cabin decks."),
+ ("voyager", "Voyager class notes", VOYAGER,
+  "The shared notes put cabins beside the ice rink on deck 2 and beside Studio B on deck 3, leave deck 4 as casino and lounge with no cabins, and mix cabins with the lido and the kids and teen areas on decks 11 and 12. Freedom class ships use a separate note set, also written around an ice rink on deck 2, Studio B on deck 3, and the lido on the upper cabin decks."),
+ ("excellence", "Excellence class notes", EXCELLENCE,
+  "These notes put deck 8 beside the promenade bars and Havana and above the casino, Family Harbor on deck 4, and deck 17 closest to the BOLT coaster and WaterWorks."),
+ ("vista", "Vista class notes", VISTA,
+  "The shared notes put Family Harbor on deck 2, Havana on deck 5 above the casino, the lido on deck 10, and SkyRide and SkyCourse on deck 14."),
+ ("vista-ex", "Venezia and Firenze notes", VISTA_EX,
+  "The shared notes put promenade cabins on deck 5 above the casino, the lido on deck 10, and waterslides with a ropes course on deck 14 under the Serenity deck."),
+ ("dream-c", "Carnival Dream class notes", DREAM_C,
+  "The shared notes put cabin decks on 1 and 2, public rooms with no cabins on decks 3, 4 and 5, the lido on deck 10, and the kids area on deck 11."),
+ ("conquest", "Conquest class notes", CONQUEST,
+  "These notes put the promenade, lounge, casino and shops on deck 5 with no cabins, and cabins with the lido on deck 9."),
+ ("sunshine", "Sunshine class notes", SUNSHINE,
+  "These notes put the promenade, lounge, casino and shops on deck 5, and the lido on deck 9."),
+ ("prima", "Prima class notes", PRIMA,
+  "The shared notes put solo Studio cabins on decks 12 and 13, the Haven at the stern, deck 9 above Ocean Boulevard, and deck 5 under the casino."),
+ ("breakaway", "Breakaway notes", BREAKAWAY,
+  "The shared notes put Studio cabins on decks 10 to 12 on Norwegian Encore and decks 10 to 11 on Norwegian Getaway, deck 8 beside the indoor promenade and above the casino, and the Haven on the upper decks with the pools."),
+ ("bplus", "Breakaway Plus notes", BPLUS,
+  "The shared notes put deck 8 beside the promenade shops and above the casino, and Haven cabins on the upper decks with the pools. Studio deck numbers are an extra tip on each ship page."),
+ ("epic", "Epic class notes", EPIC_N,
+  "These notes put the first cabin deck on deck 8, Studio cabins on decks 11 and 12, and deck 14 under the waterpark."),
+ ("aqua", "Aqua notes", AQUA_N,
+  "These notes put deck 5 under the casino, deck 9 above the lido promenade, Studio cabins on decks 12 and 13, and Haven cabins on decks 16 and 17."),
+ ("jewel", "Jewel class notes", JEWEL_N,
+  "These notes put deck 5 under the casino, a bar on deck 8, and Haven cabins on the top cabin decks."),
+ ("seaside-evo", "Seaside EVO notes", SEASIDE,
+  "The shared notes put deck 9 above the waterfront promenade, the Yacht Club forward on the upper decks, and a reminder to read MSC's partial view icons on the deck plan. MSC Seaside is listed as Seaside class and uses a separate note set."),
+ ("world", "World class notes", WORLD,
+  "These notes put deck 9 above the promenade, skip deck numbers 13 and 17, and put the Yacht Club sundeck on the highest deck."),
+ ("meraviglia", "Meraviglia class notes", MERAVIGLIA,
+  "The shared notes put the promenade, spa, Carousel Lounge and casino on deck 7, and the first full cabin deck on deck 8."),
+ ("seaside", "Seaside class notes", SEASIDE_O,
+  "These notes put the promenade on deck 6, the lido and spa on deck 8, the first cabin deck above that on deck 9, and Yacht Club spaces on the pool deck. MSC Seascape and MSC Seashore are listed as Seaside EVO class and use a separate note set."),
+ ("divina", "Fantasia class notes", DIVINA_N,
+  "These notes put restaurants, the casino and the promenade under the cabin stack, and deck 13 directly under the lido."),
+ ("edge", "Edge class notes", EDGE,
+  "The shared notes describe the Infinite Veranda, partial view category codes, deck 12 directly under the pools because there is no deck 13, and the Magic Carpet on the starboard side. Solstice class ships on this site use a different note set."),
+ ("solstice", "Solstice class notes", SOLSTICE,
+  "The shared notes put the promenade, casino, entertainment and shops on decks 4 and 5, cabin decks from deck 6 through deck 11, and the lawn on deck 15. Edge class ships on this site use a different note set."),
+ ("sphere", "Sphere class notes", SPHERE,
+  "The shared notes put cabana mini suites on deck 9, sandwiched cabin decks on 11, 12 and 14, the Dome with the lido on deck 17, and deck 6 beside the spa and dining. Royal class ships and Ruby Princess use different note sets."),
+ ("royal-p", "Discovery Princess notes", ROYAL_P,
+  "These notes put deck 8 above the Promenade, cabins with the pools on decks 16 and 17, and suites at the ends of the ship. Sphere class ships and Ruby Princess use different note sets."),
+ ("royal-core", "Enchanted and Sky notes", ROYAL_CORE,
+  "The shared notes put deck 8 above the Promenade and the upper cabin decks beside the pools. Sphere class ships and Ruby Princess use different note sets."),
+ ("royal-rm", "Royal and Majestic notes", ROYAL_RM,
+  "The shared notes put deck 8 above the Promenade, and deck 16 beside the lido and directly under an activity deck with no cabins. Sphere class ships and Ruby Princess use different note sets."),
+ ("ruby", "Crown class notes", RUBY_N,
+  "These notes start cabins on deck 5 under the casino, and mix cabins with a pool on deck 14 and with the lido on deck 15. Sphere class and Royal class ships use different note sets."),
+ ("wish", "Wish class notes", WISH,
+  "The shared notes put deck 2 beside the kids clubs and under dining, a quiet core on decks 7, 8 and 9, and concierge rooms on decks 10 to 13 near the pools. Disney Dream class and Disney Magic class ships use different note sets."),
+ ("dream-d", "Disney Dream class notes", DREAM_D,
+  "The shared notes put deck 2 beside Enchanted Garden and under the lobby, kids and teen clubs on deck 5, and cabin decks 6 to 10 under the lido on deck 11. Disney Wish class and Disney Magic class ships use different note sets."),
+ ("magic-d", "Magic class notes", MAGIC_D,
+  "The shared notes put the kids club on deck 5 above the promenade, and deck 8 directly under the lido on deck 9. Disney Wish class and Disney Dream class ships use different note sets."),
+ ("lady", "Virgin ship notes", LADY,
+  "The shared notes put cabins with the spa on deck 5, public rooms with no cabins on decks 6 and 7, cabin decks 8 to 14, and suites with the lido pools on deck 15."),
+ ("pinnacle", "Pinnacle class notes", PINNACLE,
+  "The shared notes put cabins with the lobby on deck 1, public rooms on decks 2 and 3, cabin decks 4 to 8 under the lido on deck 9, and The Retreat on deck 12 with no cabins. Signature class ships on this site use a different note set."),
+ ("signature", "Signature class notes", SIGNATURE,
+  "The shared notes put cabins with the lobby on deck 1, public rooms on decks 2 and 3, cabin decks 4 to 8 under the lido on deck 9, kids areas on deck 10, and the Crow's Nest on deck 11. Pinnacle class ships on this site use a different note set."),
+]
+UNIQUE_LAYOUT = {
+ "carnival-celebration": ("celebration", "Celebration notes",
+  "These notes name The Gateway on the public decks under the first busy cabin deck, Family Harbor on deck 4, and Loft 19 with the BOLT coaster above deck 17."),
+ "carnival-jubilee": ("jubilee", "Jubilee notes",
+  "These notes name Currents and The Shores on the midship decks, Family Harbor on deck 4, and BOLT and Serenity above the top cabin deck."),
+ "msc-world-america": ("world-america", "World America notes",
+  "These notes put deck 9 above the promenade, promenade view balconies at the stern, the Yacht Club on the upper foredecks, and deck 16 under the pool deck because there is no deck 17."),
+}
+
+def annotate_layouts():
+    for s in SHIPS:
+        notes = s["notes"]
+        best = None
+        for key, label, base, why in LAYOUTS:
+            if notes[:len(base)] == base and (best is None or len(base) > len(best[2])):
+                best = (key, label, base, why)
+        if best is None:
+            spec = UNIQUE_LAYOUT.get(s["slug"])
+            if not spec:
+                raise SystemExit("no layout for " + s["slug"])
+            key, label, why = spec
+        else:
+            key, label, base, why = best[0], best[1], best[2], best[3]
+            if s["slug"] in UNIQUE_LAYOUT:
+                raise SystemExit("unique ship matched a shared base: " + s["slug"])
+        for text, kind in ((label, "label"), (why, "why")):
+            if any(ch in text for ch in "-–—"):
+                raise SystemExit(f"hyphen in layout {kind} for {key}: {text}")
+        s["layout"] = key
+        s["layout_label"] = label
+        s["layout_why"] = why
+    used = {s["layout"] for s in SHIPS}
+    for key, label, base, why in LAYOUTS:
+        if key not in used:
+            raise SystemExit("unused layout " + key)
+    for slug in UNIQUE_LAYOUT:
+        if not any(s["slug"] == slug for s in SHIPS):
+            raise SystemExit("unknown unique layout " + slug)
+
+annotate_layouts()
