@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Which Cabin static site builder. Run from repo root.
   python3 _build/build.py            # PREVIEW build for https://joshuaofisrael.github.io/whichcabin/ (noindex, /whichcabin prefix, no beacon, no CNAME)
-  python3 _build/build.py --launch   # LAUNCH build for https://whichcabin.com/ (indexable, root paths, CF beacon, GA4 after consent, CNAME file)
+  python3 _build/build.py --launch   # LAUNCH build for https://whichcabin.com/ (indexable, root paths, CF beacon, GA4 Consent Mode v2, CNAME file)
 Then: python3 _build/check.py [--launch] && python3 _build/legal_gate.py check
-check.py --launch fails while GA4_ID is empty, or if any page lacks the Cloudflare beacon or the GA4 loader.
+check.py --launch fails while GA4_ID is empty, or if any page lacks the Cloudflare beacon or the GA4 tag.
 """
 import os, sys, json, html, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -138,12 +138,22 @@ def _ship_read_items(s):
     return items
 def ga4_head():
     if not LAUNCH: return ""
-    # Consent Mode v2 defaults are denied. gtag.js is not fetched until consent.js runs after Accept.
+    # Advanced Consent Mode v2. gtag.js loads on every visit. The region default (denied) is first.
+    # A stored Reject in whichcabin-consent is applied before config and overrides the granted default.
+    # EEA (EU 27 + IS, LI, NO) plus GB and CH. Ads storage stays denied in every region.
+    region = ("['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE',"
+              "'GB','CH','IS','LI','NO']")
+    gid = E(GA4_ID)
     return ("<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}"
             "gtag('consent','default',{'ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied',"
-            "'analytics_storage':'denied','functionality_storage':'denied','personalization_storage':'denied',"
-            "'security_storage':'granted','wait_for_update':500});</script>"
-            f'<script id="ga4-loader" type="text/plain" data-ga4-id="{E(GA4_ID)}" data-src="https://www.googletagmanager.com/gtag/js?id={E(GA4_ID)}"></script>')
+            "'analytics_storage':'denied','region':" + region + ",'wait_for_update':500});"
+            "gtag('consent','default',{'ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied',"
+            "'analytics_storage':'granted'});"
+            "try{var c=localStorage.getItem('whichcabin-consent');"
+            "if(c==='rejected')gtag('consent','update',{'analytics_storage':'denied'});"
+            "else if(c==='accepted')gtag('consent','update',{'analytics_storage':'granted'});}"
+            "catch(e){}gtag('js',new Date());gtag('config','" + gid + "');</script>"
+            '<script async src="https://www.googletagmanager.com/gtag/js?id=' + gid + '"></script>')
 def adsense_head():
     return ""  # AdSense detached 21 Nov 2026 until the account is approved (see seo-central/site-seo-rules.md). Do not re-add.
     if not LAUNCH: return ""
@@ -151,7 +161,7 @@ def adsense_head():
     return (f'<meta name="google-adsense-account" content="{E(ADSENSE_PUB)}">'
             f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={E(ADSENSE_PUB)}" crossorigin="anonymous"></script>')
 def consent_banner():
-    return f'''<div id="consent-banner" class="consent" hidden role="region" aria-label="Cookie settings"><p>Cloudflare Web Analytics does not use cookies. Google Analytics 4 loads only after you accept. <a href="{u('/privacy/')}">Privacy</a></p><div class="btnrow"><button type="button" class="btn" id="consent-accept">Accept</button><button type="button" class="btn alt" id="consent-reject">Reject</button></div></div>'''
+    return f'''<div id="consent-banner" class="consent" hidden role="region" aria-label="Cookie settings"><p>Cloudflare Web Analytics does not use cookies. Google Analytics loads on every visit. In the EEA, the UK and Switzerland, analytics cookies are set only after Accept. Elsewhere, analytics is on unless you reject. <a href="{u('/privacy/')}">Privacy</a></p><div class="btnrow"><button type="button" class="btn" id="consent-accept">Accept</button><button type="button" class="btn alt" id="consent-reject">Reject</button></div></div>'''
 
 # AdSense low-value-content fix (20 Nov 2026): paths listed in _build/thin-noindex.txt
 # get noindex,follow and stay out of the sitemap until they have real unique substance.
@@ -205,7 +215,7 @@ def page(path, title, desc, body, jsonld=None, crumbs=None, noindex=False, legal
 <p class="flinks"><a href="{u('/about/')}">About</a> | <a href="{u('/contact/')}">Contact</a> | <a href="{u('/privacy/')}">Privacy</a> | <a href="{u('/terms/')}">Terms of use</a> | <a href="{u('/disclaimer/')}">Disclaimer</a> | <a href="{u('/copyright/')}">Copyright and DMCA</a> | <a href="{u('/ad-disclosure/')}">Advertising disclosure</a> | <a href="{u('/image-policy/')}">Image policy</a> | <a href="{u('/methodology/')}">Sources and methods</a> | <a href="{u('/privacy/')}" id="cookie-settings">Cookie settings</a></p>
 {f'<p class="legal-line">{LEGAL_LINE}</p>' if legal else ''}</div></footer>
 {consent_banner()}
-<script src="{u('/assets/site.js')}?v=1" defer></script><script src="{u('/assets/consent.js')}?v=1" defer></script>{beacon}
+<script src="{u('/assets/site.js')}?v=1" defer></script><script src="{u('/assets/consent.js')}?v=2" defer></script>{beacon}
 </body></html>'''
 
 def link(s): return f'<a href="{s[1]}" rel="nofollow noopener" target="_blank">{E(s[0])}</a>'
@@ -856,15 +866,15 @@ def about_legal():
 <h2>Indemnity</h2><p>You agree to indemnify Joshua Israel Ventures LLC against claims arising from your misuse of the site or breach of these terms.</p>
 <h2>Governing law</h2><p>These terms are governed by the laws of the State of Florida, United States, without regard to conflict-of-law rules. Any dispute will be resolved in the state or federal courts located in Florida, and you consent to their jurisdiction.</p>
 <h2>Changes</h2><p>We may update these terms. The date above shows the latest version. Questions: use our <a href="{u('/contact/')}">contact form</a>.</p>'''),
-    "/privacy/": ("Privacy Policy", f'''<p>Last updated 19 Nov 2026. This policy explains how Which Cabin (whichcabin.com), a trade name of Joshua Israel Ventures LLC, a Florida limited liability company, handles information.</p>
-<h2>Analytics</h2><p>On whichcabin.com we use Cloudflare Web Analytics and, if you accept, Google Analytics 4.</p>
+    "/privacy/": ("Privacy Policy", f'''<p>Last updated 7 Dec 2026. This policy explains how Which Cabin (whichcabin.com), a trade name of Joshua Israel Ventures LLC, a Florida limited liability company, handles information.</p>
+<h2>Analytics</h2><p>On whichcabin.com we use Cloudflare Web Analytics and Google Analytics 4. Google Analytics loads on every visit.</p>
 <p>Cloudflare Web Analytics counts page views. It does not use cookies or local storage and does not track you across sites. It records basic, aggregated information such as the page visited, referrer, browser type and country. The launch site includes this beacon on every page.</p>
-<p>Google Analytics 4 measures how the site is used. It does not load until you press Accept on the cookie banner, and only when a measurement id is set for the launch build. Before that choice we set Google Consent Mode v2 defaults to denied, including analytics storage, ad storage, ad user data and ad personalisation. If you accept, Google Analytics 4 may set cookies to recognise this browser. If you reject, we do not load it. Ad storage stays denied for now because no ad units are displayed. The Cookie settings link in the footer opens the banner again. We remember the choice in local storage on your device, not in a cookie of our own.</p>
+<p>Google Analytics 4 measures how the site is used and loads on every visit. In the EEA, the UK and Switzerland, analytics cookies are set only after Accept, and before that only cookieless pings are sent. Elsewhere, analytics is on by default, and you can turn it off with Reject or Cookie settings, or with the <a href="https://tools.google.com/dlpage/gaoptout" rel="nofollow noopener">Google Analytics opt out browser add-on</a>. Ad storage, ad user data and ad personalisation stay denied. The Cookie settings link in the footer opens the banner again. We remember the choice in local storage on your device, not in a cookie of our own.</p>
 <h2>Contact form</h2><p>If you use the contact form, your name, email address and message are sent through FormSubmit (formsubmit.co), a form-to-email service, so we can reply. We use them only to respond and keep them only as long as needed.</p>
 <h2>Advertising</h2><p>Which Cabin is preparing for Google AdSense. Pages include Google's AdSense account meta tag and the AdSense script (publisher id {E(ADSENSE_PUB)}), and we publish an <a href="{u('/ads.txt')}">ads.txt</a> file that authorises Google to sell inventory for this site. No ad units are placed on pages yet, so you will not see ads, and Consent Mode keeps ad storage, ad user data and ad personalisation denied.</p>
 <h2>Google advertising cookies and your choices</h2><p>Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads based on your visit to this site and/or other sites on the Internet. You may opt out of personalized advertising by visiting <a href="https://adssettings.google.com/" rel="nofollow noopener">Google Ads Settings</a>. Alternatively, you can opt out of a third-party vendor's use of cookies for personalized advertising at <a href="https://www.aboutads.info/choices/" rel="nofollow noopener">aboutads.info/choices</a>. For more information, see <a href="https://policies.google.com/technologies/partner-sites" rel="nofollow noopener">how Google uses information from sites or apps that use its services</a>.</p>
 <p>When ad units go live, third-party vendors including Google may use cookies to serve ads based on your prior visits to this and other websites. You will be able to opt out of personalised advertising at <a href="https://www.google.com/settings/ads" rel="nofollow noopener" target="_blank">Google Ads Settings</a> and <a href="https://www.aboutads.info/choices/" rel="nofollow noopener" target="_blank">aboutads.info/choices</a>. Where the law requires it (for example in the EEA, the UK and Switzerland), we will ask for consent through a certified consent management platform before any advertising cookies are set, and we will update this policy and the cookie banner before that change.</p>
-<h2>Cookies</h2><p>Which Cabin does not set its own cookies. Cloudflare Web Analytics does not use cookies. Google Analytics 4 may set cookies only after you accept. You can block or delete cookies in your browser. The site works if you reject analytics. Use Cookie settings in the footer to change your mind, or clear this site's data in your browser to forget the saved choice.</p>
+<h2>Cookies</h2><p>Which Cabin does not set its own cookies. Cloudflare Web Analytics does not use cookies. In the EEA, the UK and Switzerland, Google Analytics 4 sets analytics cookies only after you accept, and before that it sends only cookieless pings. Elsewhere, those cookies are on by default until you reject. You can block or delete cookies in your browser. The site works if you reject analytics. Use Cookie settings in the footer to change your mind, or clear this site's data in your browser to forget the saved choice.</p>
 <h2>Hosting</h2><p>The site is hosted on GitHub Pages, which may log IP addresses for security and operations.</p>
 <h2>Your rights</h2><p>You can ask us to access, correct or delete personal information we hold about you via the <a href="{u('/contact/')}">contact form</a>. Residents of some US states and other countries may have additional rights, which we will honour.</p>
 <h2>Children</h2><p>The site is for a general audience and is not directed to children under 13. We do not knowingly collect personal information from children.</p>

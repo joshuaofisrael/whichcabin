@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Site QA. Usage: check.py [--launch]
 
-Preview: noindex, no Cloudflare beacon, no GA4 loader, no CNAME.
-Launch: root-relative paths, CNAME whichcabin.com, beacon and GA4 loader on every page,
-Consent Mode v2 defaults denied. Fails if GA4_ID in _build/build.py is empty.
+Preview: noindex, no Cloudflare beacon, no GA4 tag, no CNAME.
+Launch: root-relative paths, CNAME whichcabin.com, beacon and GA4 tag on every page,
+Consent Mode v2 with a region denied default before the granted default.
+Fails if GA4_ID in _build/build.py is empty.
 Also checks titles under 60 characters, unique titles and descriptions, canonical,
 Open Graph, JSON-LD, footer policy links, sitemap lastmod, robots, llms.txt and the IndexNow key.
 """
@@ -102,8 +103,24 @@ for f in files:
         if "https://www.googletagmanager.com/gtag/js?id=" not in h or (GA4 and f"https://www.googletagmanager.com/gtag/js?id={GA4}" not in h):
             print("noga4", rel)
             bad[0] += 1
+        if f'<script async src="https://www.googletagmanager.com/gtag/js?id={GA4}"></script>' not in h:
+            print("noga4-src", rel)
+            bad[0] += 1
+        if 'id="ga4-loader"' in h or ('type="text/plain"' in h and "googletagmanager.com/gtag/js" in h):
+            print("ga4-text-plain", rel)
+            bad[0] += 1
+        if "ga-disable-" in h:
+            print("ga-disable", rel)
+            bad[0] += 1
         if "gtag('consent','default'" not in h or "analytics_storage':'denied'" not in h:
             print("noconsent", rel)
+            bad[0] += 1
+        denied_at = h.find("'analytics_storage':'denied','region':")
+        granted_at = h.find("'analytics_storage':'granted'")
+        reject_at = h.find("if(c==='rejected')gtag('consent','update',{'analytics_storage':'denied'})")
+        config_at = h.find(f"gtag('config','{GA4}')")
+        if min(denied_at, granted_at, reject_at, config_at) < 0 or not (denied_at < granted_at < reject_at < config_at):
+            print("consent-order", rel)
             bad[0] += 1
         if "noindex" in h and rel != "404.html" and not _thin_rel(rel):
             print("noindex", rel)
