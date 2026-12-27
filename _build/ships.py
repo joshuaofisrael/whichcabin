@@ -252,6 +252,12 @@ SHIP_EXTRA = {
   ("Edge's tonnage, not Beyond's, and a different yard from Edge",
    "This page's table already lists Chantiers de l'Atlantique, March 2020, 130,818 gross tons and 2,910 guests. Those figures were not re-opened on Wikipedia on 21 Nov 2026. What was re-opened that day is Ascent and Beyond, both 141,420 gross tons and 3,260 at double occupancy. Apex matches Edge's tonnage (Edge's page says 130,818 and 2,918, built at STX France, in service December 2018) and not the later large hulls. The deck labels behind the noise map are the shared Edge-class set read 16 Nov 2026, including deck 12 directly under the pool deck because there is no deck 13."),
  ],
+ "valiant-lady": [
+  ("Re-checked after the May 2026 refurbishment",
+   "CruiseMapper's Valiant Lady deck plan review, re-opened 27 Dec 2026, dates the ship's most recent refurbishment to May 2026 and still lists 1,408 staterooms for 2,770 guests (2,860 maximum), served by 1,160 crew. The deck-by-deck labels on that re-check are the same ones behind this page's noise map: deck 5 shares cabins with the spa and a dining venue, decks 6 and 7 are the lounge, casino, shops and lobby with no cabins, decks 8 to 14 are the cabin run with the bridge on deck 14, deck 15 mixes suites with the Lido pools and sundeck, and decks 16 and 17 are sports, sundeck, the helideck and the jogging track. The May 2026 work did not move a cabin deck."),
+  ("Virgin's own cabin categories, re-read 27 Dec 2026",
+   "Virgin Voyages' cabins page, re-read 27 Dec 2026, still names four places to sleep on Valiant Lady and its sisters, with sizes: Insider (105 to 177 sq ft, 1 to 4 people, no sea view in the description), Sea View (130 to 190 sq ft, 1 to 3 people, a porthole or window seat), Sea Terrace (185 to 225 sq ft, 2 to 4 people, most with a terrace hammock), and RockStar Quarters, the suites, from 352 to 2,147 sq ft for 2 to 4 people. A Sea Terrace is already a balcony-style cabin, so the deck still matters more than the usual inside-versus-balcony question."),
+ ],
 }
 
 SHIP_FAQS = {
@@ -266,6 +272,12 @@ SHIP_FAQS = {
    "CruiseMapper's 2018 drydock review says The Golden Room and Dragon's Lair on deck 3 were converted into staterooms. Those cabins share deck 3 with Studio B and a dining room. Deck 4 did not gain cabins. It is where Izumi and Playmakers went."),
   ("Was Mariner of the Seas refurbished in 2026?",
    "CruiseMapper's ship overview, checked 20 Nov 2026, dates the latest refurbishment to March 2026. The deck labels that day still match the noise map on this page, including the escape room on deck 15 and cabins beside the ice rink on deck 2."),
+ ],
+ "valiant-lady": [
+  ("Was Valiant Lady refurbished in 2026?",
+   "CruiseMapper's ship overview, re-checked 27 Dec 2026, dates Valiant Lady's most recent refurbishment to May 2026. The deck-by-deck labels on that re-check match the noise map on this page, so the refurbishment did not move a cabin deck."),
+  ("Does Valiant Lady have a standard inside cabin?",
+   "No. Virgin Voyages' cabins page, re-read 27 Dec 2026, lists Insider, Sea View, Sea Terrace and RockStar Quarters. Insider, at 105 to 177 sq ft, is the category with no sea view in the description. It is not labelled as a windowless inside room in the way other lines sell one."),
  ],
  "carnival-celebration": [
   ("How is Carnival Celebration different from Carnival Jubilee?",
@@ -526,7 +538,7 @@ SHIPS = [
  dict(slug="scarlet-lady", name="Scarlet Lady", line="virgin", cm="Scarlet-Lady-1976", official=VV.format("scarlet-lady"), wiki="Scarlet_Lady_(ship)",
       facts=dict(builder="Fincantieri", service="February 2020", gt="110,000", guests="2,770"), notes=LADY, sister=["valiant-lady", "resilient-lady", "brilliant-lady"], checked="2026-11-16"),
  dict(slug="valiant-lady", name="Valiant Lady", line="virgin", cm="Valiant-Lady-1977", official=VV.format("valiant-lady"), wiki="Valiant_Lady_(ship)",
-      facts=dict(builder="Fincantieri", service="March 2022", gt="110,000", guests="2,770"), notes=LADY, sister=["scarlet-lady", "resilient-lady", "brilliant-lady"], checked="2026-11-16"),
+      facts=dict(builder="Fincantieri", service="March 2022", gt="110,000", guests="2,770"), notes=LADY, sister=["scarlet-lady", "resilient-lady", "brilliant-lady"], checked="2026-12-27", engage=True),
  dict(slug="resilient-lady", name="Resilient Lady", line="virgin", cm="Resilient-Lady-1978", official=VV.format("resilient-lady"), wiki="Resilient_Lady",
       facts=dict(builder="Fincantieri", service="May 2023", gt="110,000", guests="2,770"), notes=LADY, sister=["scarlet-lady", "valiant-lady", "brilliant-lady"], checked="2026-11-16"),
  dict(slug="brilliant-lady", name="Brilliant Lady", line="virgin", cm="Brilliant-Lady-1979", official=VV.format("brilliant-lady"), wiki="Brilliant_Lady",
