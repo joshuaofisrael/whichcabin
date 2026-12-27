@@ -20,6 +20,7 @@ ADDED2 = "2026-11-18"  # second ship batch (Mariner and Adventure of the Seas): 
 ADDED3 = "2026-11-19"  # AdSense readiness, Freedom refresh, Mariner/Adventure differentiation
 ADDED4 = "2026-11-20"  # Celebration and Jubilee re-check; Freedom/Mariner split; Virgin and Disney hubs
 ADDED5 = "2026-11-22"  # article thumbnails and new guides held for images
+ADDED6 = "2026-12-27"  # 27 Dec 2026 SEO pass: seasickness guide upgrade, new Royal Caribbean avoid-cabins guide, Valiant Lady recheck
 ADSENSE_PUB = "ca-pub-5681559774142917"
 MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 def humandate(iso):
@@ -82,6 +83,7 @@ GUIDE_LINKS = [
     ("/guides/hump-cabins/", "What a hump cabin is"),
     ("/guides/guarantee-cabins/", "What a guarantee cabin gives up"),
     ("/guides/cabins-for-five/", "Cabins that sleep five"),
+    ("/guides/royal-caribbean-cabins-to-avoid/", "Royal Caribbean cabins to avoid"),
 ]
 def related(path, extra=()):
     seen, items = set(), []
@@ -581,18 +583,43 @@ def guides():
        ("Should I book a guarantee cabin?", "Only if price matters more than location. With a guarantee fare the line assigns the cabin, so you cannot avoid noisy or forward decks.")],
       [CDC] + [(f'{LINES[s["line"]]["name"]}: {s["name"]} deck plans', s["official"]) for s in SHIPS[:3]])
 
+    seas_seen_cls = {}
+    seas_types = []
+    for s in SHIPS:
+        key = s["facts"].get("cls") or s["name"]
+        if key not in seas_seen_cls:
+            seas_seen_cls[key] = s
+            seas_types.append(key)
+    seas_rows = "".join(
+        f'<tr><td>{E(k)}</td><td><a href="{u(ship_path(seas_seen_cls[k]))}">{E(seas_seen_cls[k]["name"])}</a></td><td>{E(rng(seas_seen_cls[k]["_cab"][:2]))}</td></tr>'
+        for k in seas_types)
+    seas_reads = [
+        ("/guides/how-to-choose-a-cruise-cabin/", "How to choose a cabin", "Deck first, then the spot on the deck, then the room type."),
+        ("/guides/quietest-cruise-cabins/", "Quietest cabin decks", "The sandwiched decks for every ship we cover, not just the lowest ones."),
+        ("/guides/cruise-cabins-to-avoid/", "Cabins to avoid", "Under the pool, over nightlife, elevators and partial views."),
+        ("/ships/", "Ship cabin guides", "Open your ship for its own deck noise map and sister ships."),
+    ]
+    seas_mid = next_reads("/guides/best-cabin-for-seasickness/", seas_reads, "Keep reading")
+    seas_end = next_reads("/guides/best-cabin-for-seasickness/", seas_reads, "Next reads")
+    seas_compare = ('<aside class="compare" aria-label="Check another guide"><h2>Check another guide</h2>'
+                     '<p>Seasickness is a deck and position question. Noise is a different one, and the room type is a third.</p>'
+                     f'<p class="compare-links"><a href="{u("/guides/quietest-cruise-cabins/")}">Quietest decks</a> \u00b7 <a href="{u("/guides/cruise-cabins-to-avoid/")}">Cabins to avoid</a> \u00b7 <a href="{u("/guides/how-to-choose-a-cruise-cabin/")}">How to choose a cabin</a> \u00b7 <a href="{u("/ships/")}">All ships</a></p></aside>')
+
     guide("/guides/best-cabin-for-seasickness/", "Which Cabin Is Best for Seasickness", "Best cruise cabin location for seasickness",
-      "The best cruise cabin for seasickness is low and midship with a view of the horizon. Why, what the CDC says, and the exact decks on each ship.", f'''
+      "The best cruise cabin for seasickness is low and midship with a horizon view. Why, what the CDC says, and the lowest decks by ship type.", f'''
+<p class="byline">By the Which Cabin editorial team. Re-checked 27 Dec 2026. <a href="{u('/methodology/')}">How we check a page</a>.</p>
 <div class="answer"><p><strong>Short answer:</strong> book a cabin midship on one of the lowest passenger decks, with a window or balcony if you can. That is where the ship moves least, and a view of the horizon reduces symptoms.</p></div>
-<h2>Why low and midship</h2><p>A ship pitches around its middle, so the ends move most and the middle least. The CDC's guidance on motion sickness lists avoiding the locations of maximum motion, such as the bow of a ship, and getting a visual horizon reference among the behavioural countermeasures. Higher decks also sway more in a roll than lower ones.</p>
-<h2>Window or no window?</h2><p>The CDC lists obtaining a visual horizon reference as one of the measures shown to give some protection on ships. An oceanview or balcony cabin lets you see the horizon; an interior cabin does not, though you can head to a low, midship public deck with windows instead.</p>
-<h2>Lowest cabin decks, ship by ship</h2><div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Lowest cabin decks</th></tr></thead><tbody>{"".join(f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(rng(s["_cab"][:2]))}</td></tr>' for s in SHIPS)}</tbody></table></div>
-<p class="note">Low decks can share space with dining rooms, kids' clubs or the medical centre, and the lowest forward cabins are near the bow thrusters, so check each ship's page for the trade-offs.</p>
+<h2>Why low and midship</h2><p>A ship pitches around its middle, so the ends move most and the middle least. The CDC's guidance on motion sickness lists avoiding the locations of maximum motion, such as the bow of a ship, and getting a visual horizon reference among the behavioural countermeasures. Higher decks also sway more in a roll than lower ones. Once you have settled on a deck, <a href="{u('/guides/how-to-choose-a-cruise-cabin/')}">how to choose a cruise cabin</a> walks through the rest of the decision: the exact spot on that deck, then the room type.</p>
+<h2>Window or no window?</h2><p>The CDC lists obtaining a visual horizon reference as one of the measures shown to give some protection on ships. An oceanview or balcony cabin lets you see the horizon; an interior cabin does not, though you can head to a low, midship public deck with windows instead. Low and midship is also the shortcut our <a href="{u('/guides/quietest-cruise-cabins/')}">quietest cabin decks</a> table uses for noise, so a deck picked for seasickness is often a reasonable noise pick too, though the two questions do not always land on the same deck.</p>
+{seas_mid}
+<h2>Lowest cabin decks, by ship type</h2><p>Lines reuse one hull across several ships, so ships of the same class usually share the same lowest cabin decks. This table lists one ship for each class or layout we cover; open the ship link for its full deck noise map.</p><div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship type</th><th scope="col">Example ship</th><th scope="col">Lowest cabin decks</th></tr></thead><tbody>{seas_rows}</tbody></table></div>
+<p class="note">Low decks can share space with dining rooms, kids' clubs or the medical centre, and the lowest forward cabins sit near the bow thrusters, so check the linked ship's own page for the trade-offs. Sisters within a class can still differ in the details, which is why <a href="{u('/guides/cruise-cabins-to-avoid/')}">cabins to avoid</a> is written ship by ship, not class by class.</p>
+{seas_compare}
 <h2>Other things that help</h2><p>Medication and behavioural tips are covered in the CDC's guidance. This page is general information, not medical advice: talk to a doctor or pharmacist about medication before you sail.</p>''',
       [("Where should I book a cabin if I get seasick?", "Midship on the lowest passenger decks, ideally with a window or balcony so you can see the horizon."),
        ("Is an aft cabin bad for seasickness?", "Aft is better than forward but usually worse than midship, because the ends of the ship move more when it pitches."),
        ("Do balcony cabins help with seasickness?", "They can. The CDC lists a visual horizon reference among the countermeasures shown to give some protection on ships, and a balcony or window gives you one.")],
-      [CDC], modified=ADDED2)
+      [CDC], modified=ADDED6, mid=seas_end, end_related=False)
 
     guide("/guides/cruise-cabins-to-avoid/", "Which Cruise Cabins Should I Avoid", "Cruise ship cabins to avoid",
       "Which cruise cabins to avoid: under the pool deck, over the theatre or nightclub, forward low decks, next to elevators, connecting doors and partial views.", f'''
@@ -790,6 +817,94 @@ def guides():
           thumb=("/assets/cabins-for-five.jpg", "Empty cruise balcony cabin in daylight, set up as a connecting family room", "AI-generated image"),
           mid=five_end, end_related=True)
 
+def rc_cabins_to_avoid_guide():
+    """27 Dec 2026: new guide, Royal Caribbean cabins to avoid. Summarises, ship by ship,
+    the already-sourced deck noise map on each Royal Caribbean ship page; no new deck data,
+    no copied deck plan artwork, and every ship here already has its own full page and sources."""
+    path = "/guides/royal-caribbean-cabins-to-avoid/"
+    ships = [s for s in SHIPS if s["line"] == "royal-caribbean"]
+    POOLY = re.compile(r"Pool|Lido|Sundeck|Sports|Water|Slide|Speedway|Racetrack|Coaster|Dome|Marketplace|Buffet|FlowRider|Golf|Thrill|Chill|Serenity|Sanctuary|Ropes|Rollglider|Park19|Adventure|Cliffhanger|Spiral|Abyss|Solarium|SeaPlex|NorthStar|RipCord|SkyRide|SkyCourse|SkyZone|Vibe Beach Club", re.I)
+    NIGHT = re.compile(r"Theater|Music Hall|Casino|Entertainment|Lounge|Promenade|Boardwalk|Havana|Ice|Absolute Zero|Shops|Plaza|Fiesta|Cinemas|Dining|Restaurant|Eden|Gateway|Currents|Lobby", re.I)
+    def _dedupe_venues(seq):
+        seen, out = set(), []
+        for x in seq:
+            key = x.lower().rstrip("s")
+            if key in seen: continue
+            seen.add(key); out.append(x)
+        return out
+    jumps, rows, sections = [], [], []
+    for s in ships:
+        A = analyse(s)
+        cab = [r for r in A if r["cabin"]]
+        under_pool = [r for r in cab if any(POOLY.search(x) for x in r["above"])]
+        over_night = [r for r in cab if any(NIGHT.search(x) for x in r["below"])]
+        anchor = f'rc-{s["slug"]}'
+        jumps.append(f'<a href="#{anchor}">{E(s["name"])}</a>')
+        avoid_nums = sorted(set([r["num"] for r in under_pool] + [r["num"] for r in over_night]), key=lambda x: (len(x), x))
+        cls = s["facts"].get("cls", "")
+        rows.append(f'<tr><td><a href="#{anchor}">{E(s["name"])}</a></td><td>{E(cls)}</td><td>{E(rng(avoid_nums)) or "None directly"}</td></tr>')
+        bits = []
+        if under_pool:
+            names = ", ".join(_dedupe_venues(dict.fromkeys(x for r in under_pool for x in r["above"] if POOLY.search(x))))
+            bits.append(f'{decks_word([r["num"] for r in under_pool])} {"sit" if len(under_pool) > 1 else "sits"} directly under {E(names)}')
+        extra_night = [r for r in over_night if r not in under_pool]
+        if extra_night:
+            names2 = ", ".join(_dedupe_venues(dict.fromkeys(x for r in extra_night for x in r["below"])))
+            bits.append(f'{decks_word([r["num"] for r in extra_night])} {"sit" if len(extra_night) > 1 else "sits"} directly above {E(names2)}')
+        if bits:
+            summary = " and ".join(bits) + ", which can mean early deck-chair noise overhead or late nightlife noise below."
+        else:
+            summary = "no cabin deck sits directly under the pool or directly above the ship's main nightlife venues, in the current listing"
+        sections.append(
+            f'<div id="{anchor}" class="jump-target"><h3>{E(s["name"])}</h3><p>On {E(s["name"])}, {summary} The usual fleetwide risks still apply: low forward cabins near the bow thrusters, rooms beside elevators or service doors, and any category the line marks partial or obstructed view. See the full <a href="{u(ship_path(s))}">{E(s["name"])} cabin guide</a> for the deck noise map and the sources behind it.</p></div>'
+        )
+    jump_nav = '<p class="jumplinks"><strong>Jump to your ship:</strong> ' + " \u00b7 ".join(jumps) + '</p>'
+    table = ('<div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Class</th>'
+             '<th scope="col">Cabin deck(s) to avoid</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
+    rc_reads = [
+        ("/lines/royal-caribbean/", "Royal Caribbean ships", "Every Royal Caribbean ship we cover, each with its own quiet decks."),
+        ("/guides/quietest-cruise-cabins/", "Quietest cabin decks", "The sandwiched decks for Royal Caribbean and every other line we cover."),
+        ("/guides/cruise-cabins-to-avoid/", "Cabins to avoid, every line", "The fleetwide version: under the pool, over nightlife, elevators and partial views."),
+        ("/guides/how-to-choose-a-cruise-cabin/", "How to choose a cabin", "Deck first, then the spot on the deck, then the room type."),
+    ]
+    rc_mid = next_reads(path, rc_reads, "Keep reading")
+    rc_end = next_reads(path, rc_reads, "Next reads")
+    rc_compare = ('<aside class="compare" aria-label="Check another guide"><h2>Check another guide</h2>'
+                  '<p>This page is Royal Caribbean only. Another line is not the same deck plan.</p>'
+                  f'<p class="compare-links"><a href="{u("/lines/royal-caribbean/")}">Royal Caribbean ships</a> \u00b7 '
+                  f'<a href="{u("/guides/cruise-cabins-to-avoid/")}">Cabins to avoid, every line</a> \u00b7 '
+                  f'<a href="{u("/guides/quietest-cruise-cabins/")}">Quietest decks</a></p></aside>')
+    inner = f'''
+<p class="byline">By the Which Cabin editorial team. <a href="{u('/methodology/')}">How we check a ship</a>.</p>
+<div class="answer"><p><strong>Short answer:</strong> on every Royal Caribbean ship we cover, avoid the cabin deck directly under the pool, sports or sundeck area and the one directly above the casino, Promenade or other nightlife venues. On Oasis and Icon class ships, an inward-facing balcony looks into Central Park or the ship's neighbourhoods instead of out to sea, which is a separate trade-off from noise.</p></div>
+<p>The table below is a summary. Each row links to a short section on this page and to that ship's own cabin guide, which has the full deck noise map, the best cabins by traveller and the deck plan sources.</p>
+{jump_nav}
+{table}
+{rc_mid}
+<h2>Cabins to avoid, ship by ship</h2>
+{"".join(sections)}
+<h2>Two trade-offs that are not about noise</h2>
+<p>On Oasis and Icon class ships, balcony cabins can face into Central Park or over the Boardwalk at the stern instead of out to sea; they cost less and are lively to look at, but you see the neighbourhood below, not the ocean. <a href="{u("/ships/icon-of-the-seas/")}">Icon of the Seas</a> and the Oasis-class ships flag this on their own pages. On every ship here, a guarantee fare lets Royal Caribbean pick the cabin within your category, so none of the avoid advice above is something you can act on once you have booked one; see <a href="{u("/guides/guarantee-cabins/")}">what a guarantee cabin gives up</a>.</p>
+{rc_compare}
+'''
+    faqs = [
+        ("Which Royal Caribbean cabins should I avoid?", "The cabin deck directly under the pool, sports or sundeck area, and the one directly above the casino, Promenade or other nightlife venues. Add the fleetwide risks: low forward cabins, rooms beside elevators and partial or obstructed view categories."),
+        ("Are inward-facing balconies on Royal Caribbean worth it?", "On Oasis and Icon class ships they are cheaper and look into Central Park or the ship's neighbourhoods rather than out to sea. Skip them if a sea view matters to you; the line's own deck plan labels these categories separately."),
+        ("Does a quiet deck carry over between Royal Caribbean classes?", "No. Quantum class, Oasis class and Icon class each have their own deck plan, so a quiet deck number on one is not the same on another. Open the ship's own page, or the quietest cabin decks table, before you book."),
+    ]
+    srcs = [(f'Royal Caribbean: {s["name"]} deck plans', s["official"]) for s in
+            [next(x for x in ships if x["slug"] == "icon-of-the-seas"),
+             next(x for x in ships if x["slug"] == "oasis-of-the-seas"),
+             next(x for x in ships if x["slug"] == "quantum-of-the-seas"),
+             next(x for x in ships if x["slug"] == "freedom-of-the-seas"),
+             next(x for x in ships if x["slug"] == "voyager-of-the-seas")]]
+    srcs.append(("Royal Caribbean: cruise ships", "https://www.royalcaribbean.com/cruise-ships"))
+    guide(path, "Which Royal Caribbean Cabins Should I Avoid", "Royal Caribbean cabins to avoid",
+          "Which Royal Caribbean cabins to avoid: the deck under the pool and the one over nightlife, ship by ship, linked to each ship's deck plan.",
+          inner, faqs, srcs, modified=ADDED6,
+          thumb=("/assets/cruise-cabin-keycard-door.jpg", "A cruise cabin door and keycard lock in ordinary corridor light, no people and no logos"),
+          mid=rc_end, end_related=False)
+
 def home():
     lines = "".join(f'<li class="card"><h3><a href="{u("/lines/" + k + "/")}">{E(L["name"])}</a></h3><p>' + ", ".join(f'<a href="{u(ship_path(s))}">{E(s["name"])}</a>' for s in SHIPS if s["line"] == k) + '</p></li>' for k, L in LINES.items())
     faqs = [
@@ -801,7 +916,7 @@ def home():
 <p class="answer">Deck-by-deck guides to the best cabins and the ones to avoid on {len(SHIPS)} of the biggest cruise ships. We map what is above and below every cabin deck from published deck-by-deck listings, with a link to each line's own deck plan, so you can ask for a quiet cabin before you book.</p>
 <p class="btnrow"><a class="btn" href="{u('/ships/')}">Find your ship</a> <a class="btn alt" href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cabin</a></p></section>
 <h2>Ships by cruise line</h2><ul class="cards">{lines}</ul>
-<h2>Guides</h2><ul class="cols"><li><a href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cruise cabin</a></li><li><a href="{u('/guides/quietest-cruise-cabins/')}">The quietest cabin decks on every ship</a></li><li><a href="{u('/guides/best-cabin-for-seasickness/')}">Best cabin location for seasickness</a></li><li><a href="{u('/guides/cruise-cabins-to-avoid/')}">Cruise cabins to avoid</a></li><li><a href="{u('/guides/connecting-cruise-cabins/')}">Connecting cruise cabins</a></li><li><a href="{u('/guides/hump-cabins/')}">What a hump cabin is</a></li><li><a href="{u('/guides/guarantee-cabins/')}">What a guarantee cabin gives up</a></li><li><a href="{u('/guides/cabins-for-five/')}">Cabins that sleep a family of five</a></li></ul>
+<h2>Guides</h2><ul class="cols"><li><a href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cruise cabin</a></li><li><a href="{u('/guides/quietest-cruise-cabins/')}">The quietest cabin decks on every ship</a></li><li><a href="{u('/guides/best-cabin-for-seasickness/')}">Best cabin location for seasickness</a></li><li><a href="{u('/guides/cruise-cabins-to-avoid/')}">Cruise cabins to avoid</a></li><li><a href="{u('/guides/royal-caribbean-cabins-to-avoid/')}">Royal Caribbean cabins to avoid</a></li><li><a href="{u('/guides/connecting-cruise-cabins/')}">Connecting cruise cabins</a></li><li><a href="{u('/guides/hump-cabins/')}">What a hump cabin is</a></li><li><a href="{u('/guides/guarantee-cabins/')}">What a guarantee cabin gives up</a></li><li><a href="{u('/guides/cabins-for-five/')}">Cabins that sleep a family of five</a></li></ul>
 <h2>How it works</h2><p>For every ship we take the deck-by-deck listing of the current deck plan, mark each deck as cabins, public venues or a mix, and flag cabin decks that sit directly under pools and sports areas or over bars and theatres. Then we add ship-specific tips and cite every source. We are independent: no cruise line pays for coverage. <a href="{u('/methodology/')}">Sources and methods</a>.</p>
 {faq_block(faqs)}'''
     write("/", page("/", "Which Cabin Should I Book on a Cruise", f"Which cabin and deck to book on {len(SHIPS)} big cruise ships, and which to avoid: deck noise maps, seasickness picks and quiet decks.", body, [faq_ld(faqs)], modified=ADDED2))
@@ -902,12 +1017,12 @@ def extras():
     open(os.path.join(ROOT, "robots.txt"), "w").write("".join(f"User-agent: {b}\nAllow: /\n\n" for b in bots) + f"Sitemap: {BASE_URL}sitemap.xml\n")
     open(os.path.join(ROOT, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{url(p)}</loc><lastmod>{m}</lastmod></url>\n" for p, m in PAGES) + "</urlset>\n")
     ll = [f"# {BRAND}", "", f"> Which Cabin (whichcabin.com) tells cruise passengers which cabin and deck to book, and which to avoid, on {len(SHIPS)} of the biggest cruise ships. Each ship page has a deck noise map built from the current deck plan, quiet decks, seasickness picks and cited sources. Checked {TODAY_H}.", "", "Independent; not affiliated with any cruise line. Layouts change; confirm on the line's deck plan.", "", "## Guides",
-          f"- [How to choose a cruise cabin]({url('/guides/how-to-choose-a-cruise-cabin/')})", f"- [Quietest cabin decks on every ship]({url('/guides/quietest-cruise-cabins/')})", f"- [Best cabin for seasickness]({url('/guides/best-cabin-for-seasickness/')})", f"- [Cruise cabins to avoid]({url('/guides/cruise-cabins-to-avoid/')})", f"- [Connecting cruise cabins]({url('/guides/connecting-cruise-cabins/')})", f"- [What a hump cabin is]({url('/guides/hump-cabins/')})", f"- [What a guarantee cabin gives up]({url('/guides/guarantee-cabins/')})", f"- [Cabins that sleep a family of five]({url('/guides/cabins-for-five/')})", f"- [Sources and methods]({url('/methodology/')})", "", "## Ships"]
+          f"- [How to choose a cruise cabin]({url('/guides/how-to-choose-a-cruise-cabin/')})", f"- [Quietest cabin decks on every ship]({url('/guides/quietest-cruise-cabins/')})", f"- [Best cabin for seasickness]({url('/guides/best-cabin-for-seasickness/')})", f"- [Cruise cabins to avoid]({url('/guides/cruise-cabins-to-avoid/')})", f"- [Royal Caribbean cabins to avoid]({url('/guides/royal-caribbean-cabins-to-avoid/')})", f"- [Connecting cruise cabins]({url('/guides/connecting-cruise-cabins/')})", f"- [What a hump cabin is]({url('/guides/hump-cabins/')})", f"- [What a guarantee cabin gives up]({url('/guides/guarantee-cabins/')})", f"- [Cabins that sleep a family of five]({url('/guides/cabins-for-five/')})", f"- [Sources and methods]({url('/methodology/')})", "", "## Ships"]
     for s in SHIPS: ll.append(f"- [{s['name']}]({url(ship_path(s))}) ({LINES[s['line']]['short']}): quiet cabin decks {rng(s['_quiet']) or 'none'}; cabin deck under pools {rng(s['_pool']) or 'none'}")
     open(os.path.join(ROOT, "llms.txt"), "w").write("\n".join(ll) + "\n")
     open(os.path.join(ROOT, "favicon.svg"), "w").write(LOGO.replace('width="34" height="34" ', 'xmlns="http://www.w3.org/2000/svg" ').replace(' aria-hidden="true" focusable="false"', ""))
 
 if __name__ == "__main__":
     for s in SHIPS: ship_page(s)
-    ships_index(); line_pages(); guides(); home(); about_legal(); not_found(); extras()
+    ships_index(); line_pages(); guides(); rc_cabins_to_avoid_guide(); home(); about_legal(); not_found(); extras()
     print(len(PAGES), "pages", "LAUNCH" if LAUNCH else "PREVIEW")
