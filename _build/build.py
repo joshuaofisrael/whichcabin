@@ -8,6 +8,7 @@ check.py --launch fails while GA4_ID is empty, or if any page lacks the Cloudfla
 import os, sys, json, html, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ships import SHIPS, LINES, SHIP_EXTRA, SHIP_FAQS
+from ports import PORTS, LINE_PORTS, PORTS_ADDED, PORTS_ADDED_H
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAUNCH = "--launch" in sys.argv
 BASE_URL = "https://whichcabin.com/"                 # canonical everywhere, in both modes
@@ -20,6 +21,7 @@ ADDED2 = "2026-11-18"  # second ship batch (Mariner and Adventure of the Seas): 
 ADDED3 = "2026-11-19"  # AdSense readiness, Freedom refresh, Mariner/Adventure differentiation
 ADDED4 = "2026-11-20"  # Celebration and Jubilee re-check; Freedom/Mariner split; Virgin and Disney hubs
 ADDED5 = "2026-11-22"  # article thumbnails and new guides held for images
+ADDED6 = PORTS_ADDED  # US embarkation port guides
 ADSENSE_PUB = "ca-pub-5681559774142917"
 MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 def humandate(iso):
@@ -48,7 +50,7 @@ def write(path, content):
     open(fp, "w").write(content)
 
 LOGO = '<svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="14" fill="#0b3954"/><circle cx="32" cy="30" r="17" fill="#e6f4f1" stroke="#ffb347" stroke-width="5"/><path d="M17 33 q7.5-6 15 0 t15 0 v6 a17 17 0 0 1-30 0z" fill="#087e8b"/><rect x="12" y="50" width="40" height="5" rx="2.5" fill="#ffb347"/></svg>'
-NAV = [("/", "Home"), ("/ships/", "Ships"), ("/lines/", "Cruise lines"), ("/guides/how-to-choose-a-cruise-cabin/", "How to choose"), ("/guides/quietest-cruise-cabins/", "Quietest decks")]
+NAV = [("/", "Home"), ("/ships/", "Ships"), ("/lines/", "Cruise lines"), ("/ports/", "Ports"), ("/guides/how-to-choose-a-cruise-cabin/", "How to choose"), ("/guides/quietest-cruise-cabins/", "Quietest decks")]
 
 def clip(d, n=155):
     d = re.sub(r"\s+", " ", d).strip()
@@ -82,7 +84,20 @@ GUIDE_LINKS = [
     ("/guides/hump-cabins/", "What a hump cabin is"),
     ("/guides/guarantee-cabins/", "What a guarantee cabin gives up"),
     ("/guides/cabins-for-five/", "Cabins that sleep five"),
+    ("/ports/", "US cruise port guides"),
 ]
+def port_by(slug):
+    return next(p for p in PORTS if p["slug"] == slug)
+def port_path(p):
+    return f'/ports/{p["slug"]}/'
+def port_links_for_line(line_key, limit=3):
+    """Short related-port list for a ship page. Only ports listed for that line in LINE_PORTS."""
+    out = []
+    for slug in LINE_PORTS.get(line_key, []):
+        p = port_by(slug)
+        out.append((port_path(p), f'{p["short"]} port guide'))
+        if len(out) >= limit: break
+    return out
 def related(path, extra=()):
     seen, items = set(), []
     for p, n in list(extra) + GUIDE_LINKS + [("/ships/", "All ships"), ("/lines/", "Cruise lines")]:
@@ -126,6 +141,7 @@ def _ship_read_items(s):
     L = LINES[s["line"]]
     items = [
         (f'/lines/{s["line"]}/', f'{L["short"]} cabin guides', f'Quiet decks and the deck under the pool on every {L["short"]} ship we cover.'),
+        ("/ports/", "US cruise port guides", "Terminals, parking and airport transfers at major US embarkation ports."),
         ("/guides/quietest-cruise-cabins/", "Quietest cabin decks", "Sandwiched cabin decks on every ship in one table."),
         ("/guides/cruise-cabins-to-avoid/", "Cabins to avoid", "Under the pool, over nightlife, connecting doors and partial views."),
         ("/guides/how-to-choose-a-cruise-cabin/", "How to choose a cabin", "Deck first, then position on the deck, then room type."),
@@ -350,7 +366,11 @@ def ship_page(s):
     mid_reads = next_reads(ship_path(s), _ship_read_items(s), "Keep reading") if engage else ""
     end_reads = next_reads(ship_path(s), _ship_read_items(s), "Next reads") if engage else ""
     compare = compare_box(s) if engage else ""
-    related_block = related(path, [(f'/lines/{s["line"]}/', f'All {L["short"]} ships')]) if not engage else ""
+    port_extra = port_links_for_line(s["line"])
+    related_block = related(path, [(f'/lines/{s["line"]}/', f'All {L["short"]} ships')] + port_extra) if not engage else ""
+    # Engaged ship pages use next-reads instead of the related strip; still surface port guides there.
+    if engage and port_extra:
+        end_reads = (end_reads or "") + related(path, [(f'/lines/{s["line"]}/', f'All {L["short"]} ships')] + port_extra)
     hero = hero_figure("cruise-cabin-keycard-door.jpg", "A cruise cabin door and keycard lock in ordinary corridor light, no people and no logos")
     body = f'''<article class="prose wide"><h1>Which cabin to book on {E(s["name"])}</h1>
 {hero}
@@ -790,6 +810,57 @@ def guides():
           thumb=("/assets/cabins-for-five.jpg", "Empty cruise balcony cabin in daylight, set up as a connecting family room", "AI-generated image"),
           mid=five_end, end_related=True)
 
+def ports():
+    hub_faqs = [
+        ("Which US cruise port am I sailing from?", "Your cruise documents name the port and terminal. Use that name, then open the matching guide below for parking and airport transfer notes."),
+        ("Do you list parking prices?", "No. Rates change. Each port guide links the port authority or operator page that publishes current parking rates."),
+        ("Why do two Los Angeles or New York guides appear as one page?", "Los Angeles-area ships use San Pedro or Long Beach; New York-area ships use Manhattan or Cape Liberty. Each combined guide explains how to tell them apart."),
+    ]
+    cards = "".join(
+        f'<li class="card"><h3><a href="{u(port_path(p))}">{E(p["name"])}</a></h3>'
+        f'<p>{E(p["answer"].split(".")[0])}.</p></li>' for p in PORTS)
+    hub_body = f'''<article class="prose wide"><h1>US cruise embarkation port guides</h1>
+<div class="answer"><p><strong>Short answer:</strong> pick your embarkation port, confirm the terminal on your cruise documents, then use the port authority pages we cite for parking and transfers. We do not invent rates or terminal assignments.</p></div>
+<p>These guides cover major US homeports used by the cruise lines on this site. Each page summarises terminals and which lines the port authority (or the line) names there, parking options without reprinting prices, airport transfer patterns, and arrival tips. Layouts and berths change; the cruise line's documents win.</p>
+<ul class="cards">{cards}</ul>
+<p>After you know your ship, open its <a href="{u('/ships/')}">cabin guide</a> for quiet decks and the decks to avoid.</p>
+{faq_block(hub_faqs)}
+<section class="sources"><h2>Sources</h2><ul>
+<li>{link(("Which Cabin: sources and methods", url("/methodology/")))}</li>
+''' + "".join(
+        f'<li>{link((src[0], src[1]))}</li>'
+        for p in PORTS for src in p["sources"][:1]
+    ) + f'''</ul><p class="note">Retrieved {PORTS_ADDED_H}. Each port page lists the full set of official URLs used for that port.</p></section>
+{related("/ports/")}</article>'''
+    write("/ports/", page("/ports/", "US Cruise Port Guides", "US cruise embarkation ports: terminals, parking options, airport transfers and arrival tips for Miami, Canaveral, Everglades, Galveston, Tampa, Seattle, New York and Los Angeles.", hub_body, [article_ld("US cruise embarkation port guides", "/ports/", ADDED6), faq_ld(hub_faqs)], [("/", "Home"), ("/ports/", "Ports")], modified=ADDED6, og_type="article"))
+
+    for p in PORTS:
+        path = port_path(p)
+        term_rows = "".join(f'<tr><th scope="row">{E(name)}</th><td>{E(detail)}</td></tr>' for name, detail in p["terminals"])
+        tips = "".join(f"<li>{E(t)}</li>" for t in p["tips"])
+        line_links = []
+        for lk in p.get("line_keys") or []:
+            if lk in LINES:
+                line_links.append(f'<a href="{u("/lines/" + lk + "/")}">{E(LINES[lk]["short"])}</a>')
+        ships_bit = ""
+        if line_links:
+            ships_bit = ("<h2>Cabin guides for lines at this port</h2>"
+                         f'<p>We cover ships from {", ".join(line_links)}. A line using this port does not mean every ship on our list embarks here on your dates. Match the ship on your booking, then open its cabin guide.</p>'
+                         f'<p class="related"><a href="{u("/ships/")}">All ship cabin guides</a></p>')
+        inner = f'''
+<div class="answer"><p><strong>Short answer:</strong> {E(p["answer"])}</p></div>
+<h2>Terminals and cruise lines</h2>
+<div class="tablewrap"><table class="stats"><tbody>{term_rows}</tbody></table></div>
+<p>{E(p["lines_note"])}</p>
+<h2>Parking</h2><p>{E(p["parking"])}</p>
+<h2>Airport transfers</h2><p>{E(p["transfers"])}</p>
+<h2>Arrival tips</h2><ul>{tips}</ul>
+{ships_bit}
+'''
+        crumbs_name = p["short"]
+        body = f'<article class="prose"><h1>{E(p["h1"])}</h1>{inner}{faq_block(p["faqs"])}<section class="sources"><h2>Sources</h2><ul>' + "".join(f"<li>{link(x)}</li>" for x in p["sources"]) + f'</ul><p class="note">Retrieved {PORTS_ADDED_H}. Terminal assignments and parking rules change; confirm on the cited pages and your cruise documents. Which Cabin is not affiliated with any port authority or cruise line.</p></section>{related(path, [("/ports/", "All US port guides")] + [(port_path(o), o["short"] + " port") for o in PORTS if o["slug"] != p["slug"]][:4])}</article>'
+        write(path, page(path, p["title"], p["desc"], body, [article_ld(p["h1"], path, ADDED6), faq_ld(p["faqs"])], [("/", "Home"), ("/ports/", "Ports"), (path, crumbs_name)], modified=ADDED6, og_type="article"))
+
 def home():
     lines = "".join(f'<li class="card"><h3><a href="{u("/lines/" + k + "/")}">{E(L["name"])}</a></h3><p>' + ", ".join(f'<a href="{u(ship_path(s))}">{E(s["name"])}</a>' for s in SHIPS if s["line"] == k) + '</p></li>' for k, L in LINES.items())
     faqs = [
@@ -801,10 +872,10 @@ def home():
 <p class="answer">Deck-by-deck guides to the best cabins and the ones to avoid on {len(SHIPS)} of the biggest cruise ships. We map what is above and below every cabin deck from published deck-by-deck listings, with a link to each line's own deck plan, so you can ask for a quiet cabin before you book.</p>
 <p class="btnrow"><a class="btn" href="{u('/ships/')}">Find your ship</a> <a class="btn alt" href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cabin</a></p></section>
 <h2>Ships by cruise line</h2><ul class="cards">{lines}</ul>
-<h2>Guides</h2><ul class="cols"><li><a href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cruise cabin</a></li><li><a href="{u('/guides/quietest-cruise-cabins/')}">The quietest cabin decks on every ship</a></li><li><a href="{u('/guides/best-cabin-for-seasickness/')}">Best cabin location for seasickness</a></li><li><a href="{u('/guides/cruise-cabins-to-avoid/')}">Cruise cabins to avoid</a></li><li><a href="{u('/guides/connecting-cruise-cabins/')}">Connecting cruise cabins</a></li><li><a href="{u('/guides/hump-cabins/')}">What a hump cabin is</a></li><li><a href="{u('/guides/guarantee-cabins/')}">What a guarantee cabin gives up</a></li><li><a href="{u('/guides/cabins-for-five/')}">Cabins that sleep a family of five</a></li></ul>
+<h2>Guides</h2><ul class="cols"><li><a href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cruise cabin</a></li><li><a href="{u('/guides/quietest-cruise-cabins/')}">The quietest cabin decks on every ship</a></li><li><a href="{u('/guides/best-cabin-for-seasickness/')}">Best cabin location for seasickness</a></li><li><a href="{u('/guides/cruise-cabins-to-avoid/')}">Cruise cabins to avoid</a></li><li><a href="{u('/guides/connecting-cruise-cabins/')}">Connecting cruise cabins</a></li><li><a href="{u('/guides/hump-cabins/')}">What a hump cabin is</a></li><li><a href="{u('/guides/guarantee-cabins/')}">What a guarantee cabin gives up</a></li><li><a href="{u('/guides/cabins-for-five/')}">Cabins that sleep a family of five</a></li><li><a href="{u('/ports/')}">US cruise embarkation ports</a></li></ul>
 <h2>How it works</h2><p>For every ship we take the deck-by-deck listing of the current deck plan, mark each deck as cabins, public venues or a mix, and flag cabin decks that sit directly under pools and sports areas or over bars and theatres. Then we add ship-specific tips and cite every source. We are independent: no cruise line pays for coverage. <a href="{u('/methodology/')}">Sources and methods</a>.</p>
 {faq_block(faqs)}'''
-    write("/", page("/", "Which Cabin Should I Book on a Cruise", f"Which cabin and deck to book on {len(SHIPS)} big cruise ships, and which to avoid: deck noise maps, seasickness picks and quiet decks.", body, [faq_ld(faqs)], modified=ADDED2))
+    write("/", page("/", "Which Cabin Should I Book on a Cruise", f"Which cabin and deck to book on {len(SHIPS)} big cruise ships, and which to avoid: deck noise maps, seasickness picks and quiet decks.", body, [faq_ld(faqs)], modified=ADDED6))
 
 def simple(path, title, desc, h1, inner, crumb=None, noindex=False, modified=TODAY):
     write(path, page(path, title, desc, f'<article class="prose"><h1>{E(h1)}</h1>{inner}</article>', None, [("/", "Home"), (path, crumb or h1)], noindex=noindex, modified=modified))
@@ -822,8 +893,9 @@ def about_legal():
 <h2>The deck noise map</h2><p>We mark each deck as a cabin deck, a public deck or a mix. A cabin deck is marked quiet (green) when the decks directly above and below are also cabin decks with no listed venues. It is marked amber when it shares space with venues, sits directly below pools, sports, buffet or similar areas, or sits directly above bars, shops, theatres, dining or entertainment. Bridge, medical and crew areas are treated as neutral. This is a deck-level shortcut: a venue may only fill part of a deck, so always look up your exact cabin number on the line's deck plan.</p>
 <h2>Ship facts</h2><p>Class, builder, entry into service, gross tonnage and guest capacity come from each ship's Wikipedia infobox (which cites registers and line fact sheets) or the line's own pages, as credited on each page. If a figure was missing or unclear, we left it out.</p>
 <h2>General advice</h2><p>Motion advice follows the <a href="{CDC[1]}" rel="nofollow noopener">CDC Yellow Book chapter on motion sickness</a>. Other tips (noise from pool decks, elevators, connecting doors, partial-view categories) are our general guidance, not cruise line rules.</p>
+<h2>Embarkation ports</h2><p>US port guides summarise terminals, parking options and airport-transfer patterns from port authority and cruise line pages cited on each port page. We checked those sources on {PORTS_ADDED_H}. We omit parking prices and anything we cannot verify. Terminal assignments still come from your cruise documents.</p>
 <h2>What we do not do</h2><p>We do not copy deck plan images or cruise line text. Diagrams on this site are our own. We do not publish prices or availability, which change daily.</p>
-<h2>Updates</h2><p>Ships get refitted and categories change. <a href="{u('/contact/')}">Report an error</a> and we will re-check the source.</p>''', "Sources and methods", modified=ADDED4)
+<h2>Updates</h2><p>Ships get refitted and categories change. <a href="{u('/contact/')}">Report an error</a> and we will re-check the source.</p>''', "Sources and methods", modified=ADDED6)
     simple("/image-policy/", f"Image Policy | {BRAND}", "How Which Cabin creates and credits images and diagrams.", "Image policy", f'''
 <p>Last updated {TODAY_H}.</p><h2>Diagrams</h2><p>Deck noise maps and charts on Which Cabin are original diagrams generated by us from cited facts. They are not copies of any cruise line's deck plan artwork.</p>
 <h2>Photos</h2><p>We do not use cruise line photos or deck plan images without permission. Article thumbnails are original AI-generated news-photo style images hosted on this site under <code>/assets/</code>, including <code>/assets/connecting-cruise-cabins.jpg</code>, <code>/assets/cruise-hump-cabin.jpg</code>, <code>/assets/cruise-cabin-keycard-door.jpg</code> and <code>/assets/cabins-for-five.jpg</code>.</p>
@@ -902,12 +974,16 @@ def extras():
     open(os.path.join(ROOT, "robots.txt"), "w").write("".join(f"User-agent: {b}\nAllow: /\n\n" for b in bots) + f"Sitemap: {BASE_URL}sitemap.xml\n")
     open(os.path.join(ROOT, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{url(p)}</loc><lastmod>{m}</lastmod></url>\n" for p, m in PAGES) + "</urlset>\n")
     ll = [f"# {BRAND}", "", f"> Which Cabin (whichcabin.com) tells cruise passengers which cabin and deck to book, and which to avoid, on {len(SHIPS)} of the biggest cruise ships. Each ship page has a deck noise map built from the current deck plan, quiet decks, seasickness picks and cited sources. Checked {TODAY_H}.", "", "Independent; not affiliated with any cruise line. Layouts change; confirm on the line's deck plan.", "", "## Guides",
-          f"- [How to choose a cruise cabin]({url('/guides/how-to-choose-a-cruise-cabin/')})", f"- [Quietest cabin decks on every ship]({url('/guides/quietest-cruise-cabins/')})", f"- [Best cabin for seasickness]({url('/guides/best-cabin-for-seasickness/')})", f"- [Cruise cabins to avoid]({url('/guides/cruise-cabins-to-avoid/')})", f"- [Connecting cruise cabins]({url('/guides/connecting-cruise-cabins/')})", f"- [What a hump cabin is]({url('/guides/hump-cabins/')})", f"- [What a guarantee cabin gives up]({url('/guides/guarantee-cabins/')})", f"- [Cabins that sleep a family of five]({url('/guides/cabins-for-five/')})", f"- [Sources and methods]({url('/methodology/')})", "", "## Ships"]
+          f"- [How to choose a cruise cabin]({url('/guides/how-to-choose-a-cruise-cabin/')})", f"- [Quietest cabin decks on every ship]({url('/guides/quietest-cruise-cabins/')})", f"- [Best cabin for seasickness]({url('/guides/best-cabin-for-seasickness/')})", f"- [Cruise cabins to avoid]({url('/guides/cruise-cabins-to-avoid/')})", f"- [Connecting cruise cabins]({url('/guides/connecting-cruise-cabins/')})", f"- [What a hump cabin is]({url('/guides/hump-cabins/')})", f"- [What a guarantee cabin gives up]({url('/guides/guarantee-cabins/')})", f"- [Cabins that sleep a family of five]({url('/guides/cabins-for-five/')})", f"- [Sources and methods]({url('/methodology/')})", "", "## US embarkation ports",
+          f"- [US cruise port guides hub]({url('/ports/')})"]
+    for p in PORTS:
+        ll.append(f"- [{p['name']}]({url(port_path(p))})")
+    ll += ["", "## Ships"]
     for s in SHIPS: ll.append(f"- [{s['name']}]({url(ship_path(s))}) ({LINES[s['line']]['short']}): quiet cabin decks {rng(s['_quiet']) or 'none'}; cabin deck under pools {rng(s['_pool']) or 'none'}")
     open(os.path.join(ROOT, "llms.txt"), "w").write("\n".join(ll) + "\n")
     open(os.path.join(ROOT, "favicon.svg"), "w").write(LOGO.replace('width="34" height="34" ', 'xmlns="http://www.w3.org/2000/svg" ').replace(' aria-hidden="true" focusable="false"', ""))
 
 if __name__ == "__main__":
     for s in SHIPS: ship_page(s)
-    ships_index(); line_pages(); guides(); home(); about_legal(); not_found(); extras()
+    ships_index(); line_pages(); guides(); ports(); home(); about_legal(); not_found(); extras()
     print(len(PAGES), "pages", "LAUNCH" if LAUNCH else "PREVIEW")
