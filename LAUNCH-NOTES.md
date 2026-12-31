@@ -69,3 +69,10 @@ Run the exact launch command at the top of this file (`./deploy.sh --launch "Lau
 - 7 line hubs, ships index, 4 guides (how to choose, quietest decks table, seasickness, cabins to avoid), about, methodology, image policy, contact (FormSubmit), terms, privacy, disclaimer, copyright/DMCA, ad disclosure, 404, sitemap.xml (48 URLs), robots.txt (AI crawlers allowed), llms.txt, IndexNow key file.
 - Legal gate: _build/legal_gate.py check -> 49 pages, 0 HOLD_REVIEW (15 Nov 2026).
 - Sources retrieved 15 Nov 2026: CruiseMapper deck-by-deck listings (raw cache in /workspace/new-sites/whichcabin/raw/cm, not in the repo), cruise line deck plan pages, Wikipedia infoboxes, MSC Cruises fact pages, CDC Yellow Book (motion sickness).
+
+## Covered 31 Dec 2026 (Step 2, run-1231-seo)
+- https://whichcabin.com/guides/celebrity-cabins-to-avoid/ | UPGRADE (anchored Edge, Equinox, Millennium sections from official deck plans; CTR title; direct answer)
+- https://whichcabin.com/guides/solo-cruise-cabins/ | UPGRADE (NCL solo categories comparison + how booking works from NCL studios page; CTR title)
+- https://whichcabin.com/guides/royal-caribbean-cabins-to-avoid/ | REFRESH (anchored Quantum and Freedom sections from official deck plans; suggested CTR title)
+- Bidirectional links: Edge, Equinox, Millennium, Quantum, Freedom ship pages; Prima, Encore, Breakaway to solo guide; Celebrity/Norwegian/Royal hubs and homepage wording
+

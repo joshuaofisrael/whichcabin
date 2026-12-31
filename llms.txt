@@ -13,7 +13,27 @@ Independent; not affiliated with any cruise line. Layouts change; confirm on the
 - [What a hump cabin is](https://whichcabin.com/guides/hump-cabins/)
 - [What a guarantee cabin gives up](https://whichcabin.com/guides/guarantee-cabins/)
 - [Cabins that sleep a family of five](https://whichcabin.com/guides/cabins-for-five/)
+- [What an obstructed-view cabin means](https://whichcabin.com/guides/obstructed-view-cabins/)
+- [Carnival accessible cabin types explained](https://whichcabin.com/guides/accessible-cruise-cabins/)
+- [Which deck is best on a cruise ship? 84 ships compared](https://whichcabin.com/guides/best-deck-on-a-cruise-ship/)
+- [Princess cabins to avoid: deck by deck for 8 ships](https://whichcabin.com/guides/princess-cabins-to-avoid/)
+- [Royal Caribbean Cabins to Avoid by Ship and Deck](https://whichcabin.com/guides/royal-caribbean-cabins-to-avoid/)
+- [Norwegian Cruise Line cabins to avoid: deck by deck for 11 ships](https://whichcabin.com/guides/norwegian-cabins-to-avoid/)
+- [Celebrity Cabins to Avoid by Ship and Deck](https://whichcabin.com/guides/celebrity-cabins-to-avoid/)
+- [MSC Cruises cabins to avoid: deck by deck for 9 ships](https://whichcabin.com/guides/msc-cabins-to-avoid/)
+- [Disney Cruise Line cabins to avoid: deck by deck for 7 ships](https://whichcabin.com/guides/disney-cabins-to-avoid/)
+- [Holland America cabins to avoid: deck by deck for 5 ships](https://whichcabin.com/guides/holland-america-cabins-to-avoid/)
+- [Virgin Voyages cabins to avoid: deck by deck for 4 Lady ships](https://whichcabin.com/guides/virgin-voyages-cabins-to-avoid/)
+- [Carnival cabins to avoid: deck by deck for 13 ships](https://whichcabin.com/guides/carnival-cabins-to-avoid/)
+- [Norwegian Solo Cabins Studios Balcony and Inside](https://whichcabin.com/guides/solo-cruise-cabins/)
+- [Which cabin to book on a first cruise](https://whichcabin.com/guides/first-cruise-cabins/)
+- [How to read a cruise ship deck plan](https://whichcabin.com/guides/how-to-read-a-cruise-deck-plan/)
+- [Forward, midship or aft cruise cabin](https://whichcabin.com/guides/forward-midship-or-aft-cabins/)
+- [Interior, oceanview or balcony cabin](https://whichcabin.com/guides/interior-vs-oceanview-vs-balcony-cabin/)
 - [Sources and methods](https://whichcabin.com/methodology/)
+
+## Data
+- [Deck noise map CSV (84 ships, 1,246 decks; cite as Which Cabin, Deck noise map)](https://whichcabin.com/guides/quietest-cruise-cabins/whichcabin-deck-noise-map.csv)
 
 ## Ships
 - [Icon of the Seas](https://whichcabin.com/ships/icon-of-the-seas/) (Royal Caribbean): quiet cabin decks 10; cabin deck under pools 14, 16 to 18
@@ -49,6 +69,8 @@ Independent; not affiliated with any cruise line. Layouts change; confirm on the
 - [Carnival Breeze](https://whichcabin.com/ships/carnival-breeze/) (Carnival): quiet cabin decks 1, 7 to 8; cabin deck under pools 11
 - [Carnival Liberty](https://whichcabin.com/ships/carnival-liberty/) (Carnival): quiet cabin decks 1, 7; cabin deck under pools 8 to 11
 - [Carnival Sunshine](https://whichcabin.com/ships/carnival-sunshine/) (Carnival): quiet cabin decks 1, 7; cabin deck under pools 8 to 11
+- [Carnival Splendor](https://whichcabin.com/ships/carnival-splendor/) (Carnival): quiet cabin decks 1, 7; deck 8 aft and decks 9 to 11 under the Lido, spa or WaterWorks
+- [Carnival Luminosa](https://whichcabin.com/ships/carnival-luminosa/) (Carnival): quiet cabin decks 5, 6, 7; decks 1, 4 and 8 next to the theatre, nightlife or under the Lido
 - [Norwegian Prima](https://whichcabin.com/ships/norwegian-prima/) (Norwegian): quiet cabin decks 10 to 13; cabin deck under pools 15 to 18
 - [Norwegian Viva](https://whichcabin.com/ships/norwegian-viva/) (Norwegian): quiet cabin decks 10 to 13; cabin deck under pools 15 to 18
 - [Norwegian Encore](https://whichcabin.com/ships/norwegian-encore/) (Norwegian): quiet cabin decks 10 to 13; cabin deck under pools 15, 17 to 19
@@ -76,6 +98,8 @@ Independent; not affiliated with any cruise line. Layouts change; confirm on the
 - [Celebrity Reflection](https://whichcabin.com/ships/celebrity-reflection/) (Celebrity): quiet cabin decks 7 to 10; cabin deck under pools 12, 14
 - [Celebrity Equinox](https://whichcabin.com/ships/celebrity-equinox/) (Celebrity): quiet cabin decks 7 to 10; cabin deck under pools 11 to 12
 - [Celebrity Solstice](https://whichcabin.com/ships/celebrity-solstice/) (Celebrity): quiet cabin decks 7 to 10; cabin deck under pools 11 to 12
+- [Celebrity Millennium](https://whichcabin.com/ships/celebrity-millennium/) (Celebrity): quiet cabin decks 7, 8; decks 2, 3, 6 and 9 near the theatre, lounges or under the pool and spa
+- [Celebrity Infinity](https://whichcabin.com/ships/celebrity-infinity/) (Celebrity, with Summit notes): quiet cabin decks 7, 8; decks 2, 3, 6 and 9 near the theatre, lounges or under the pool and spa
 - [Sun Princess](https://whichcabin.com/ships/sun-princess/) (Princess): quiet cabin decks 11 to 12, 14; cabin deck under pools 16 to 17
 - [Star Princess](https://whichcabin.com/ships/star-princess/) (Princess): quiet cabin decks 11 to 12, 14; cabin deck under pools 16 to 17
 - [Discovery Princess](https://whichcabin.com/ships/discovery-princess/) (Princess): quiet cabin decks 9 to 12, 14; cabin deck under pools 15 to 17
