@@ -57,6 +57,9 @@ def scan(raw,rel):
     if top in ("ships","guides") and rel.count("/")>=2:
         sec=re.search(r'<section class="sources".*?</section>',raw,re.S)
         if not sec or not re.search(r'href="https?://',sec.group(0)): R.append((4,"(no source URLs)","page cites no source actually accessed"))
+    if top=="ports":
+        sec=re.search(r'<section class="sources".*?</section>',raw,re.S)
+        if not sec or not re.search(r'href="https?://',sec.group(0)): R.append((4,"(no source URLs)","page cites no source actually accessed"))
     return text,R
 def sev(R): return "HIGH" if any(n in HIGH for n,_,_ in R) else ("MODERATE" if R else None)
 def verdict(R,h):
