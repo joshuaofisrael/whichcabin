@@ -23,6 +23,19 @@
   function validId(id) {
     return /^G-[A-Z0-9]+$/.test(id);
   }
+  function gpcRejected() {
+    try {
+      if (typeof navigator !== "undefined" && navigator.globalPrivacyControl === true) return true;
+    } catch (e) {}
+    return false;
+  }
+  function stripLocation() {
+    try {
+      return window.location.origin + window.location.pathname;
+    } catch (e) {
+      return undefined;
+    }
+  }
   function loadGa() {
     if (!validId(ga4) || !src || src.indexOf(ga4) === -1 || window.__whichcabinGa4) return;
     window.__whichcabinGa4 = true;
@@ -37,7 +50,10 @@
     s.src = src;
     document.head.appendChild(s);
     callGtag("js", new Date());
-    callGtag("config", ga4);
+    var cfg = { anonymize_ip: true };
+    var loc = stripLocation();
+    if (loc) cfg.page_location = loc;
+    callGtag("config", ga4, cfg);
   }
   function deny() {
     callGtag("consent", "update", {
@@ -78,7 +94,14 @@
       openBanner(true);
     }
   });
+  if (gpcRejected()) {
+    remember("rejected");
+    deny();
+    closeBanner();
+    return;
+  }
   var choice = stored();
   if (choice === "accepted") loadGa();
-  else if (choice !== "rejected") openBanner(false);
+  else if (choice === "rejected") deny();
+  else openBanner(false);
 })();

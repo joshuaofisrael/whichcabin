@@ -10,6 +10,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ships import SHIPS, LINES, SHIP_EXTRA, SHIP_FAQS
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAUNCH = "--launch" in sys.argv
+# Reversible IP hold: CruiseMapper-derived deck labels / noise maps (default ON).
+# Evidence preserved under _legal_hold/cruisemapper/. Set LEGAL_HOLD_CRUISEMAPPER=false only after written commercial rights.
+LEGAL_HOLD_CRUISEMAPPER = os.environ.get("LEGAL_HOLD_CRUISEMAPPER", "true").lower() != "false"
+HOLD_ASOF = "2027-01-01"; HOLD_ASOF_H = "1 Jan 2027"
 BASE_URL = "https://whichcabin.com/"                 # canonical everywhere, in both modes
 SITE_URL = BASE_URL if LAUNCH else "https://joshuaofisrael.github.io/whichcabin/"
 PREFIX = "" if LAUNCH else "/whichcabin"
@@ -35,9 +39,12 @@ GA4_ID = "G-HSNXLPKVXV"  # Owner pastes a GA4 measurement id (G-XXXXXXXXXX) befo
 FORM_ENDPOINT = "https://formsubmit.co/4497ee41a1200e746e967998473d21da"
 LEGAL_LINE = "© 2026 Joshua Israel Ventures LLC. All rights reserved. Which Cabin is a trade name of Joshua Israel Ventures LLC, a Florida limited liability company."
 E = html.escape
-DECKS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "decks.json")))
+_DECKS_HOLD = os.path.join(ROOT, "_legal_hold", "cruisemapper", "decks.json")
+DECKS = {} if LEGAL_HOLD_CRUISEMAPPER else json.load(open(_DECKS_HOLD, encoding="utf-8"))
 PAGES = []
+_GUIDE_SKIP = set()
 CDC = ("CDC Yellow Book: Motion Sickness", "https://www.cdc.gov/yellow-book/hcp/travel-air-sea/motion-sickness.html")
+CM_TERMS = ("CruiseMapper Terms of Use", "https://www.cruisemapper.com/terms-of-use")
 
 def u(path): return PREFIX + path
 def url(path): return BASE_URL + path.lstrip("/")
@@ -151,7 +158,7 @@ def adsense_head():
     return (f'<meta name="google-adsense-account" content="{E(ADSENSE_PUB)}">'
             f'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={E(ADSENSE_PUB)}" crossorigin="anonymous"></script>')
 def consent_banner():
-    return f'''<div id="consent-banner" class="consent" hidden role="region" aria-label="Cookie settings"><p>Cloudflare Web Analytics does not use cookies. Google Analytics 4 loads only after you accept. <a href="{u('/privacy/')}">Privacy</a></p><div class="btnrow"><button type="button" class="btn" id="consent-accept">Accept</button><button type="button" class="btn alt" id="consent-reject">Reject</button></div></div>'''
+    return f'''<div id="consent-banner" class="consent" hidden role="region" aria-label="Cookie settings"><p>Cloudflare Web Analytics does not use cookies. Google Analytics 4 and advertising tags do not load until you accept. Reject is equally available. Global Privacy Control (Sec-GPC) is treated as reject. <a href="{u('/privacy/')}">Privacy</a></p><div class="btnrow"><button type="button" class="btn" id="consent-accept">Accept</button><button type="button" class="btn alt" id="consent-reject">Reject</button></div></div>'''
 
 # AdSense low-value-content fix (20 Nov 2026): paths listed in _build/thin-noindex.txt
 # get noindex,follow and stay out of the sitemap until they have real unique substance.
@@ -205,7 +212,7 @@ def page(path, title, desc, body, jsonld=None, crumbs=None, noindex=False, legal
 <p class="flinks"><a href="{u('/about/')}">About</a> | <a href="{u('/contact/')}">Contact</a> | <a href="{u('/privacy/')}">Privacy</a> | <a href="{u('/terms/')}">Terms of use</a> | <a href="{u('/disclaimer/')}">Disclaimer</a> | <a href="{u('/copyright/')}">Copyright and DMCA</a> | <a href="{u('/ad-disclosure/')}">Advertising disclosure</a> | <a href="{u('/image-policy/')}">Image policy</a> | <a href="{u('/methodology/')}">Sources and methods</a> | <a href="{u('/privacy/')}" id="cookie-settings">Cookie settings</a></p>
 {f'<p class="legal-line">{LEGAL_LINE}</p>' if legal else ''}</div></footer>
 {consent_banner()}
-<script src="{u('/assets/site.js')}?v=1" defer></script><script src="{u('/assets/consent.js')}?v=1" defer></script>{beacon}
+<script src="{u('/assets/site.js')}?v=1" defer></script><script src="{u('/assets/consent.js')}?v=4" defer></script>{beacon}
 </body></html>'''
 
 def link(s): return f'<a href="{s[1]}" rel="nofollow noopener" target="_blank">{E(s[0])}</a>'
@@ -228,6 +235,8 @@ def classify(label):
     return cab, ven, t
 def nice(label): return " · ".join(dict.fromkeys(tokens(label)))
 def analyse(s):
+    if LEGAL_HOLD_CRUISEMAPPER:
+        raise RuntimeError("analyse() blocked while LEGAL_HOLD_CRUISEMAPPER is true")
     ds = DECKS[s["cm"]]["decks"]
     out = []
     for i, d in enumerate(ds):
@@ -275,7 +284,86 @@ def deck_chart(A, s):
     return ('<figure class="deckmap" aria-labelledby="dm-cap"><figcaption id="dm-cap"><strong>' + E(s["name"]) + ' deck noise map</strong>, top deck first. Our own diagram, built from deck-by-deck listings of the ship\'s layout (sources below). Green: cabin decks with cabins above and below. Amber: cabin decks that share space with, or sit next to, public venues. Grey: public decks.</figcaption>'
             '<ol class="decks">' + "".join(rows) + '</ol></figure>')
 
+def ship_page_held(s):
+    """Ship page without CruiseMapper-derived deck labels: official plan link + independently sourced facts only."""
+    L = LINES[s["line"]]; path = ship_path(s)
+    chk = s.get("checked", TODAY); chk_h = humandate(chk)
+    published = s.get("published", chk)
+    facts = s["facts"]; fr = []
+    for k, lab in (("cls", "Ship class"), ("builder", "Builder"), ("service", "Entered service"), ("gt", "Gross tonnage"), ("guests", "Guest capacity")):
+        if facts.get(k): fr.append(f'<tr><th scope="row">{lab}</th><td>{E(facts[k])}</td></tr>')
+    fr.append(f'<tr><th scope="row">Deck / cabin data timestamp</th><td>Facts last checked {E(chk_h)}. CruiseMapper-derived deck listing held {E(HOLD_ASOF_H)} (not displayed).</td></tr>')
+    fr.append(f'<tr><th scope="row">Official deck plan</th><td><a href="{E(s["official"])}" rel="nofollow noopener" target="_blank">{E(L["short"])} published deck plans</a> (linked, not copied)</td></tr>')
+    wiki = (f'Wikipedia: {s["name"]}' if s["slug"] != "msc-world-america" else "Wikipedia: World-class cruise ship", f'https://en.wikipedia.org/wiki/{s["wiki"]}')
+    fsrc = facts.get("src") or wiki
+    srcs = [(f'{L["name"]}: official {s["name"]} deck plans', s["official"]), fsrc]
+    if fsrc is not wiki: srcs.append(wiki)
+    srcs.append(CDC); srcs.append(CM_TERMS)
+    safe_extra = []
+    for t, b in SHIP_EXTRA.get(s["slug"], []):
+        blob = (t + " " + b).lower()
+        if "cruisemapper" in blob or "deck labels" in blob or "deck-by-deck" in blob or "deck index" in blob:
+            continue
+        safe_extra.append((t, b))
+    faqs = []
+    for q, a in SHIP_FAQS.get(s["slug"], []):
+        if "cruisemapper" in (q + a).lower() or "deck labels" in (q + a).lower():
+            continue
+        faqs.append((q, a))
+    faqs += [
+        (f'Where can I see the deck plan for {s["name"]}?',
+         f'Use the cruise line\'s published deck plan: {s["official"]}. Which Cabin links that plan and does not republish CruiseMapper deck listings while commercial rights are unverified.'),
+        (f'Which cabin is best on {s["name"]} for seasickness?',
+         'As a general rule, book midship on a lower passenger deck with a window or balcony so you can see the horizon. Confirm the exact cabin on the line\'s current deck plan. See the CDC Yellow Book chapter on motion sickness.'),
+        (f'Why is the deck noise map missing on {s["name"]}?',
+         f'The previous deck-by-deck noise map used CruiseMapper deck labels. Those outputs are held as of {HOLD_ASOF_H} because no written commercial licence was found. The page URL stays live; the held content is withheld, not deleted.'),
+    ]
+    sis = "".join(f'<li><a href="{u(ship_path(ship_by(x)))}">{E(ship_by(x)["name"])}</a></li>' for x in s["sister"])
+    hero = hero_figure("cruise-cabin-keycard-door.jpg", "A cruise cabin door and keycard lock in ordinary corridor light, no people and no logos")
+    extra_html = "".join(f"<h3>{E(t)}</h3><p>{E(b)}</p>" for t, b in safe_extra)
+    if extra_html:
+        extra_html = f'<h2>What is different on {E(s["name"])}</h2>{extra_html}'
+    title = f'Which Cabin to Book on {s["name"]}'
+    desc = f'Which cabin to book on {s["name"]}: official deck plan link, ship facts with timestamps, and general cabin planning tips. Deck noise map held pending rights review.'
+    hold = f'''<aside class="legal-hold" role="note" aria-labelledby="hold-h"><h2 id="hold-h">Deck noise map held</h2>
+<p>As of {E(HOLD_ASOF_H)}, deck-by-deck noise maps and quiet-deck lists derived from CruiseMapper listings are withheld on this page. No written commercial rights to republish that material were found in this repository. CruiseMapper terms checked {E(HOLD_ASOF_H)}: {link(CM_TERMS)}.</p>
+<p>Use the line\'s own published deck plan (linked below). Do not treat prior Which Cabin deck labels as independently sourced while this hold is on.</p></aside>'''
+    body = f'''<article class="prose wide"><h1>Which cabin to book on {E(s["name"])}</h1>
+{hero}
+<p class="sub">{E(" · ".join([L["name"]] + ([facts["cls"]] if facts.get("cls") else []) + [f"facts checked {chk_h}", f"deck data held {HOLD_ASOF_H}"]))}</p>
+<div class="answer"><p><strong>Quick answer</strong></p><ul>
+<li><strong>Primary source:</strong> open the <a href="{E(s["official"])}" rel="nofollow noopener" target="_blank">official {E(L["short"])} deck plan for {E(s["name"])}</a> and pick a cabin there.</li>
+<li><strong>Light sleepers:</strong> prefer a cabin with cabins (not pools, theatres or nightlife) immediately above and below, midship and away from elevators — verify neighbours on the official plan.</li>
+<li><strong>Seasickness:</strong> prefer midship on a lower passenger deck with a horizon view (CDC motion-sickness guidance).</li>
+</ul></div>
+{hold}
+<p>{E(s["name"])} facts below come from cited Wikipedia or line pages. Deck layout detail that previously came from CruiseMapper is not shown. Layouts change after refits; always confirm on the line\'s current plan before booking.</p>
+{extra_html}
+<h2>General cabins to think twice about</h2><ul>
+<li><strong>Under pool, sports or buffet decks</strong> — early overhead noise. Confirm on the official plan.</li>
+<li><strong>Over theatres, casinos, promenades or nightlife</strong> — late noise. Confirm on the official plan.</li>
+<li><strong>Lowest forward cabins</strong> — thrusters and anchor gear can be loud when docking.</li>
+<li><strong>Beside elevators, stairs or service doors</strong> — more foot traffic.</li>
+<li><strong>Partial or obstructed view categories</strong> — read the line\'s category name before paying for a view.</li>
+</ul>
+<h2>{E(s["name"])} at a glance</h2><div class="tablewrap"><table class="stats"><tbody>{"".join(fr)}</tbody></table></div>
+<p class="note">Ship facts from {link(fsrc)}. Cabin and deck layout: link only to {E(L["short"])}\'s published deck plan (not copied). CruiseMapper-derived listing held {E(HOLD_ASOF_H)}.</p>
+{('<h2>Sister ships</h2><ul class="cols">' + sis + '</ul>') if sis else ''}
+<section class="faq" aria-labelledby="faq-h"><h2 id="faq-h">Frequently asked questions</h2>{"".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in faqs)}</section>
+<section class="sources" aria-labelledby="src-h"><h2 id="src-h">Sources</h2><ul>{"".join(f"<li>{link(x)}</li>" for x in srcs)}</ul>
+<p class="note">Facts retrieved/checked {chk_h}. Deck-label dataset held {HOLD_ASOF_H}. Which Cabin is not affiliated with {E(L["name"])}. See <a href="{u('/methodology/')}">how we build these pages</a>.</p></section>
+{related(path, [(f'/lines/{s["line"]}/', f'All {L["short"]} ships')])}</article>'''
+    ld = [{"@context": "https://schema.org", "@type": "Article", "headline": f'Which cabin to book on {s["name"]}', "dateModified": HOLD_ASOF, "datePublished": published,
+           "author": {"@type": "Organization", "name": BRAND, "url": BASE_URL}, "publisher": {"@type": "Organization", "name": BRAND, "url": BASE_URL, "logo": {"@type": "ImageObject", "url": url("/logo.png")}},
+           "mainEntityOfPage": url(path), "about": {"@type": "Thing", "name": s["name"]}},
+          {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faqs]}]
+    write(path, page(path, title, desc, body, ld, [("/", "Home"), ("/ships/", "Ships"), ("/lines/" + s["line"] + "/", L["short"]), (path, s["name"])], modified=HOLD_ASOF, og_type="article"))
+    s["_quiet"] = []; s["_cab"] = []; s["_pool"] = []
+
+
 def ship_page(s):
+    if LEGAL_HOLD_CRUISEMAPPER:
+        return ship_page_held(s)
     A = analyse(s); L = LINES[s["line"]]; path = ship_path(s)
     chk = s.get("checked", TODAY); chk_h = humandate(chk)
     published = s.get("published", chk)
@@ -384,6 +472,28 @@ def ship_page(s):
     s["_quiet"] = qn; s["_cab"] = [r["num"] for r in cab]; s["_pool"] = [r["num"] for r in under_pool]
 
 def ships_index():
+    if LEGAL_HOLD_CRUISEMAPPER:
+        rows = "".join(
+            f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(LINES[s["line"]]["short"])}</td>'
+            f'<td>{E(s["facts"].get("cls", ""))}</td><td><a href="{E(s["official"])}" rel="nofollow noopener" target="_blank">Official deck plan</a></td></tr>'
+            for s in SHIPS
+        )
+        faqs = [
+            ("Which cabin should I book?", "Open your ship page for facts and the cruise line's official deck plan link. Deck noise maps derived from CruiseMapper are held pending rights review."),
+            ("What is a quiet cabin deck?", "A cabin deck with cabin decks directly above and below, and no public venues on that deck. Confirm neighbours on the line's published plan."),
+        ]
+        body = (
+            f'<h1>Cruise ship cabin guides</h1><p class="answer">Pick your ship for independently sourced facts, timestamps and a link to the cruise line\'s own deck plan. '
+            f'We cover {len(SHIPS)} of the biggest ships at {E(join_names(L["short"] for L in LINES.values()))}. CruiseMapper-derived noise maps are held as of {E(HOLD_ASOF_H)}.</p>'
+            f'<p>Browse by <a href="{u("/lines/")}">cruise line</a>, or read <a href="{u("/guides/how-to-choose-a-cruise-cabin/")}">how to choose a cabin</a>, the '
+            f'<a href="{u("/guides/quietest-cruise-cabins/")}">quietest decks</a> hold notice, the <a href="{u("/guides/best-cabin-for-seasickness/")}">best cabin for seasickness</a> and '
+            f'<a href="{u("/guides/cruise-cabins-to-avoid/")}">cabins to avoid</a>.</p>'
+            f'<div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Line</th><th scope="col">Class</th><th scope="col">Official deck plan</th></tr></thead><tbody>{rows}</tbody></table></div>'
+            f'{faq_block(faqs)}'
+        )
+        h1 = "Cruise ship cabin guides"
+        write("/ships/", page("/ships/", "Which Ship Cabin Should I Book", f"Which cabin should I book? Open one of {len(SHIPS)} ships for official deck plan links and timestamped ship facts.", body, [article_ld(h1, "/ships/", HOLD_ASOF), faq_ld(faqs)], [("/", "Home"), ("/ships/", "Ships")], modified=HOLD_ASOF, og_type="article"))
+        return
     rows = "".join(f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(LINES[s["line"]]["short"])}</td><td>{E(s["facts"].get("cls", ""))}</td><td>{E(rng(s["_quiet"])) or "None"}</td></tr>' for s in SHIPS)
     faqs = [
         ("Which cabin should I book?", "Open your ship. Each guide gives a quick answer, a deck noise map, the best cabins by traveller and the decks to think twice about."),
@@ -421,6 +531,8 @@ def _line_reads(ss):
 
 def _line_bundle(k):
     """Unique hub copy for lines that were thin templates. Empty for the others."""
+    if LEGAL_HOLD_CRUISEMAPPER:
+        return "", []
     if k == "virgin":
         html = f'''<h2>Virgin does not sell a normal inside cabin</h2>
 <p>Virgin Voyages' own cabins page, checked 20 Nov 2026, names four places to sleep, with sizes, and it does not list a standard inside room. Insider cabins are 105 to 177 square feet for 1 to 4 people, and the description does not mention a sea view. Sea View cabins are 130 to 190 square feet for 1 to 3 people, with a porthole or window seat. Sea Terrace cabins are 185 to 225 square feet for 2 to 4 people, and the page says almost all of them have a hammock on the terrace. RockStar Quarters, the suites, run from 352 to 2,147 square feet for 2 to 4 people. Those ranges are the line's, not ours. A Sea Terrace is the room most passengers are choosing between, and it is already a balcony-style cabin, so the deck matters more than the usual inside-versus-balcony argument.</p>
@@ -497,6 +609,11 @@ def line_pages():
         def card(s):
             cls = s["facts"].get("cls", "")
             head = f"{E(cls)}. " if cls else ""
+            if LEGAL_HOLD_CRUISEMAPPER:
+                return (
+                    f'<li class="card"><h2><a href="{u(ship_path(s))}">{E(s["name"])}</a></h2>'
+                    f'<p>{head}Official deck plan: <a href="{E(s["official"])}" rel="nofollow noopener" target="_blank">view on {E(L["short"])}</a>. Deck noise map held {E(HOLD_ASOF_H)}.</p></li>'
+                )
             pool = f' Under the pool deck: {E(rng(s["_pool"]))}.' if s["_pool"] else ""
             return f'<li class="card"><h2><a href="{u(ship_path(s))}">{E(s["name"])}</a></h2><p>{head}Quiet cabin decks: {E(rng(s["_quiet"])) or "none fully enclosed"}.{pool}</p></li>'
         items = "".join(card(s) for s in ss)
@@ -519,14 +636,36 @@ def line_pages():
             mid_reads = next_reads(p, _line_reads(ss), "Keep reading")
             end_reads = next_reads(p, _line_reads(ss), "Next reads")
         hero = hero_figure("cruise-hump-cabin.jpg", "Daylit cruise balcony cabin with a wider opening onto the sea, no people and no logos")
-        body = f'''<h1>{E(h1)}</h1>{byline}{hero}<p class="answer">Cabin guides for {len(ss)} {E(L["short"])} ships{E(klass)}. Ships of the same class share a layout, so the same decks tend to be quiet or noisy across sister ships.</p>
+        if LEGAL_HOLD_CRUISEMAPPER:
+            answer = f'Cabin guides for {len(ss)} {E(L["short"])} ships{E(klass)}. Each ship page links the official deck plan. CruiseMapper-derived noise maps are held as of {E(HOLD_ASOF_H)}.'
+            faqs = [
+                (f'Which {L["short"]} cabin should I book?', f'Open the ship page and use the official {L["short"]} deck plan link. CruiseMapper-derived quiet-deck lists are held as of {HOLD_ASOF_H}.'),
+                (f'Which {L["short"]} ships are on this page?', f'{len(ss)} ships: {join_names(s["name"] for s in ss)}.'),
+                (f'Do these {L["short"]} ships share cabin decks?', "Ships of the same class often share a layout, but confirm on each ship's official plan."),
+            ]
+        else:
+            answer = f'Cabin guides for {len(ss)} {E(L["short"])} ships{E(klass)}. Ships of the same class share a layout, so the same decks tend to be quiet or noisy across sister ships.'
+        body = f'''<h1>{E(h1)}</h1>{byline}{hero}<p class="answer">{answer}</p>
 {line_extra}{compare}<ul class="cards">{items}</ul>{mid_reads}<p class="note">Official fleet pages: {link((L["name"] + " ships", L["url"]))}. Which Cabin is independent and not affiliated with {E(L["name"])}.</p>
 {faq_block(faqs)}{end_reads}{related(p) if not line_extra else ""}'''
-        desc = f'Which {L["short"]} cabin should I book? Quiet decks, seasickness picks and cabins to avoid on {len(ss)} ships, including {ss[0]["name"]}.'
-        line_modified = ADDED5 if k in ("celebrity", "holland-america", "princess") else (ADDED4 if line_extra else (ADDED2 if k == "royal-caribbean" else ADDED))
+        if LEGAL_HOLD_CRUISEMAPPER:
+            desc = f'Which {L["short"]} cabin should I book? Official deck plan links and timestamped facts on {len(ss)} ships, including {ss[0]["name"]}.'
+            line_modified = HOLD_ASOF
+        else:
+            desc = f'Which {L["short"]} cabin should I book? Quiet decks, seasickness picks and cabins to avoid on {len(ss)} ships, including {ss[0]["name"]}.'
+            line_modified = ADDED5 if k in ("celebrity", "holland-america", "princess") else (ADDED4 if line_extra else (ADDED2 if k == "royal-caribbean" else ADDED))
         published = ADDED if line_extra else None
         write(p, page(p, f'Which {L["short"]} Cabin Should I Book', desc, body, [article_ld(h1, p, line_modified, published), faq_ld(faqs)], [("/", "Home"), ("/lines/", "Cruise lines"), (p, L["short"])], modified=line_modified, og_type="article"))
         cards.append(f'<li class="card"><h2><a href="{u(p)}">{E(L["name"])}</a></h2><p>{", ".join(E(s["name"]) for s in ss)}</p></li>')
+    if LEGAL_HOLD_CRUISEMAPPER:
+        faqs = [
+            ("Which cruise line cabin should I book?", "Pick the line, then the ship. Each ship page links the cruise line's official deck plan. Quiet-deck tables from CruiseMapper are held."),
+            ("Which cruise lines are covered?", join_names(L["name"] for L in LINES.values()) + "."),
+        ]
+        h1 = "Cabin guides by cruise line"
+        body = f'<h1>{h1}</h1><p class="answer">Choose a cruise line to see every ship we cover, with official deck plan links. Deck noise maps held {E(HOLD_ASOF_H)}.</p><ul class="cards">{"".join(cards)}</ul>{faq_block(faqs)}{related("/lines/")}'
+        write("/lines/", page("/lines/", "Which Cruise Line Cabin to Book", f"Which cruise line cabin should I book? Official deck plan links across {len(LINES)} lines.", body, [article_ld(h1, "/lines/", HOLD_ASOF), faq_ld(faqs)], [("/", "Home"), ("/lines/", "Cruise lines")], modified=HOLD_ASOF, og_type="article"))
+        return
     faqs = [
         ("Which cruise line cabin should I book?", "Pick the line, then the ship. Each line page lists the quiet cabin decks and the deck under the pool for every ship we cover."),
         ("Which cruise lines are covered?", join_names(L["name"] for L in LINES.values()) + "."),
@@ -549,6 +688,8 @@ def hero_figure(filename, alt):
     return article_thumb(src, alt)
 
 def guide(path, title, h1, desc, inner, faqs, srcs, modified=ADDED, thumb=None, mid=None, end_related=True, og_image=None):
+    if path in globals().get("_GUIDE_SKIP", set()):
+        return
     thumb_h = ""
     img=None
     if thumb:
@@ -564,63 +705,69 @@ def guide(path, title, h1, desc, inner, faqs, srcs, modified=ADDED, thumb=None, 
 
 def guides():
     ex = ship_by("symphony-of-the-seas")
-    guide("/guides/how-to-choose-a-cruise-cabin/", "Which Cruise Cabin Should I Book", "How to choose a cruise cabin",
-      "How to choose a cruise cabin: pick the deck first, then the spot on the deck, then the room type. Quiet decks, seasickness, views and the cabins to avoid.", f'''
-<div class="answer"><p><strong>Short answer:</strong> choose the deck first, then the position on the deck, then the room type. A cabin on a deck with cabins above and below, midship and away from elevators, beats a fancier room under the pool deck.</p></div>
-<h2>1. Choose the deck</h2><p>Look at what is directly above and below the deck. The best cabin decks are sandwiched between other cabin decks. The worst for light sleepers sit directly under a pool, sports or buffet deck (deck chairs and set-up start early) or directly above a theatre, casino, nightclub or promenade (busy late). Our <a href="{u('/guides/quietest-cruise-cabins/')}">quietest decks table</a> lists the sandwiched decks for every ship we cover.</p>
-<h2>2. Choose the spot on the deck</h2><ul><li><strong>Midship</strong> moves least in a swell and is close to the main elevators.</li><li><strong>Forward</strong> cabins feel the most pitching; the CDC advises avoiding the bow if you are prone to motion sickness. The lowest forward cabins are also close to the bow thrusters and anchor gear.</li><li><strong>Aft</strong> cabins can have wide wake views from corner balconies, and are often quiet at night, but some ships have more vibration at the stern.</li><li>Avoid cabins beside elevator lobbies, stair landings, laundry rooms and service doors (unlabelled blocks on the deck plan) if you are a light sleeper.</li></ul>
-<h2>3. Choose the room type</h2><ul><li><strong>Interior:</strong> cheapest and darkest, good for sleep. Some ships sell virtual-window or promenade-view interiors.</li><li><strong>Oceanview:</strong> a window, which helps with seasickness because you can see the horizon.</li><li><strong>Balcony:</strong> private outdoor space. Read the category: inward-facing, promenade-view and partial-view balconies cost less but give a different view.</li><li><strong>Suites and ship-within-a-ship areas</strong> (The Haven, MSC Yacht Club, The Retreat, Disney Concierge) add space and private areas.</li></ul>
-<p>If five people need one cabin, the room type is an occupancy question before it is a view question. The <a href="{u('/guides/cabins-for-five/')}">family-of-five guide</a> lists only the categories each line\'s own page prints at 5 guests or more. A room with "family" in the name is not automatically one of them.</p>
-<h2>4. Check the category name for warnings</h2><p>Lines flag compromises in the category name or on the deck plan legend: "partial view", "obstructed view", "inward facing", "promenade view". Cabins one deck above the lifeboats are the usual obstructed-view rooms.</p>
-<h2>5. Guarantee cabins</h2><p>A guarantee fare means the line picks your cabin within a category. It is cheaper, but you cannot choose the deck, so it is a poor bet for light sleepers or anyone prone to seasickness.</p>
-<h2>Worked example: {E(ex["name"])}</h2><p>On <a href="{u(ship_path(ex))}">{E(ex["name"])}</a>, decks {E(rng(ex["_quiet"]))} are the sandwiched cabin decks, while deck {E(rng(ex["_pool"]))} sits directly under the pool and sports deck. So a midship balcony on deck {E(ex["_quiet"][len(ex["_quiet"]) // 2])} is a strong all-round pick.</p>
-<h2>Ship-by-ship guides</h2><p>See the <a href="{u('/ships/')}">full list of ship guides</a>.</p>''',
-      [("What is the best location for a cruise cabin?", "Midship, on a deck with cabin decks directly above and below, and away from elevators and service doors. That combination gives the least motion and the least noise."),
-       ("Is it better to be on a high or low deck on a cruise ship?", "Lower decks move less in rough seas, which helps with seasickness. Higher decks are closer to the pools and buffet and often have more balcony cabins. The deck directly under the pool deck is the one to avoid if you sleep lightly."),
-       ("Are aft cabins good on a cruise?", "Aft cabins can have large wake-view balconies and are often quieter at night. Some ships have more vibration and motion at the stern than midship, so if you are prone to seasickness choose midship instead."),
-       ("Should I book a guarantee cabin?", "Only if price matters more than location. With a guarantee fare the line assigns the cabin, so you cannot avoid noisy or forward decks.")],
-      [CDC] + [(f'{LINES[s["line"]]["name"]}: {s["name"]} deck plans', s["official"]) for s in SHIPS[:3]])
+    global _GUIDE_SKIP
+    _GUIDE_SKIP = set()
+    if LEGAL_HOLD_CRUISEMAPPER:
+        import hold_guides
+        _GUIDE_SKIP = hold_guides.write_core(globals())
+    if not LEGAL_HOLD_CRUISEMAPPER:
+        guide("/guides/how-to-choose-a-cruise-cabin/", "Which Cruise Cabin Should I Book", "How to choose a cruise cabin",
+          "How to choose a cruise cabin: pick the deck first, then the spot on the deck, then the room type. Quiet decks, seasickness, views and the cabins to avoid.", f'''
+    <div class="answer"><p><strong>Short answer:</strong> choose the deck first, then the position on the deck, then the room type. A cabin on a deck with cabins above and below, midship and away from elevators, beats a fancier room under the pool deck.</p></div>
+    <h2>1. Choose the deck</h2><p>Look at what is directly above and below the deck. The best cabin decks are sandwiched between other cabin decks. The worst for light sleepers sit directly under a pool, sports or buffet deck (deck chairs and set-up start early) or directly above a theatre, casino, nightclub or promenade (busy late). Our <a href="{u('/guides/quietest-cruise-cabins/')}">quietest decks table</a> lists the sandwiched decks for every ship we cover.</p>
+    <h2>2. Choose the spot on the deck</h2><ul><li><strong>Midship</strong> moves least in a swell and is close to the main elevators.</li><li><strong>Forward</strong> cabins feel the most pitching; the CDC advises avoiding the bow if you are prone to motion sickness. The lowest forward cabins are also close to the bow thrusters and anchor gear.</li><li><strong>Aft</strong> cabins can have wide wake views from corner balconies, and are often quiet at night, but some ships have more vibration at the stern.</li><li>Avoid cabins beside elevator lobbies, stair landings, laundry rooms and service doors (unlabelled blocks on the deck plan) if you are a light sleeper.</li></ul>
+    <h2>3. Choose the room type</h2><ul><li><strong>Interior:</strong> cheapest and darkest, good for sleep. Some ships sell virtual-window or promenade-view interiors.</li><li><strong>Oceanview:</strong> a window, which helps with seasickness because you can see the horizon.</li><li><strong>Balcony:</strong> private outdoor space. Read the category: inward-facing, promenade-view and partial-view balconies cost less but give a different view.</li><li><strong>Suites and ship-within-a-ship areas</strong> (The Haven, MSC Yacht Club, The Retreat, Disney Concierge) add space and private areas.</li></ul>
+    <p>If five people need one cabin, the room type is an occupancy question before it is a view question. The <a href="{u('/guides/cabins-for-five/')}">family-of-five guide</a> lists only the categories each line\'s own page prints at 5 guests or more. A room with "family" in the name is not automatically one of them.</p>
+    <h2>4. Check the category name for warnings</h2><p>Lines flag compromises in the category name or on the deck plan legend: "partial view", "obstructed view", "inward facing", "promenade view". Cabins one deck above the lifeboats are the usual obstructed-view rooms.</p>
+    <h2>5. Guarantee cabins</h2><p>A guarantee fare means the line picks your cabin within a category. It is cheaper, but you cannot choose the deck, so it is a poor bet for light sleepers or anyone prone to seasickness.</p>
+    <h2>Worked example: {E(ex["name"])}</h2><p>On <a href="{u(ship_path(ex))}">{E(ex["name"])}</a>, decks {E(rng(ex["_quiet"]))} are the sandwiched cabin decks, while deck {E(rng(ex["_pool"]))} sits directly under the pool and sports deck. So a midship balcony on deck {E(ex["_quiet"][len(ex["_quiet"]) // 2])} is a strong all-round pick.</p>
+    <h2>Ship-by-ship guides</h2><p>See the <a href="{u('/ships/')}">full list of ship guides</a>.</p>''',
+          [("What is the best location for a cruise cabin?", "Midship, on a deck with cabin decks directly above and below, and away from elevators and service doors. That combination gives the least motion and the least noise."),
+           ("Is it better to be on a high or low deck on a cruise ship?", "Lower decks move less in rough seas, which helps with seasickness. Higher decks are closer to the pools and buffet and often have more balcony cabins. The deck directly under the pool deck is the one to avoid if you sleep lightly."),
+           ("Are aft cabins good on a cruise?", "Aft cabins can have large wake-view balconies and are often quieter at night. Some ships have more vibration and motion at the stern than midship, so if you are prone to seasickness choose midship instead."),
+           ("Should I book a guarantee cabin?", "Only if price matters more than location. With a guarantee fare the line assigns the cabin, so you cannot avoid noisy or forward decks.")],
+          [CDC] + [(f'{LINES[s["line"]]["name"]}: {s["name"]} deck plans', s["official"]) for s in SHIPS[:3]])
 
-    guide("/guides/best-cabin-for-seasickness/", "Which Cabin Is Best for Seasickness", "Best cruise cabin location for seasickness",
-      "The best cruise cabin for seasickness is low and midship with a view of the horizon. Why, what the CDC says, and the exact decks on each ship.", f'''
-<div class="answer"><p><strong>Short answer:</strong> book a cabin midship on one of the lowest passenger decks, with a window or balcony if you can. That is where the ship moves least, and a view of the horizon reduces symptoms.</p></div>
-<h2>Why low and midship</h2><p>A ship pitches around its middle, so the ends move most and the middle least. The CDC's guidance on motion sickness lists avoiding the locations of maximum motion, such as the bow of a ship, and getting a visual horizon reference among the behavioural countermeasures. Higher decks also sway more in a roll than lower ones.</p>
-<h2>Window or no window?</h2><p>The CDC lists obtaining a visual horizon reference as one of the measures shown to give some protection on ships. An oceanview or balcony cabin lets you see the horizon; an interior cabin does not, though you can head to a low, midship public deck with windows instead.</p>
-<h2>Lowest cabin decks, ship by ship</h2><div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Lowest cabin decks</th></tr></thead><tbody>{"".join(f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(rng(s["_cab"][:2]))}</td></tr>' for s in SHIPS)}</tbody></table></div>
-<p class="note">Low decks can share space with dining rooms, kids' clubs or the medical centre, and the lowest forward cabins are near the bow thrusters, so check each ship's page for the trade-offs.</p>
-<h2>Other things that help</h2><p>Medication and behavioural tips are covered in the CDC's guidance. This page is general information, not medical advice: talk to a doctor or pharmacist about medication before you sail.</p>''',
-      [("Where should I book a cabin if I get seasick?", "Midship on the lowest passenger decks, ideally with a window or balcony so you can see the horizon."),
-       ("Is an aft cabin bad for seasickness?", "Aft is better than forward but usually worse than midship, because the ends of the ship move more when it pitches."),
-       ("Do balcony cabins help with seasickness?", "They can. The CDC lists a visual horizon reference among the countermeasures shown to give some protection on ships, and a balcony or window gives you one.")],
-      [CDC], modified=ADDED2)
+        guide("/guides/best-cabin-for-seasickness/", "Which Cabin Is Best for Seasickness", "Best cruise cabin location for seasickness",
+          "The best cruise cabin for seasickness is low and midship with a view of the horizon. Why, what the CDC says, and the exact decks on each ship.", f'''
+    <div class="answer"><p><strong>Short answer:</strong> book a cabin midship on one of the lowest passenger decks, with a window or balcony if you can. That is where the ship moves least, and a view of the horizon reduces symptoms.</p></div>
+    <h2>Why low and midship</h2><p>A ship pitches around its middle, so the ends move most and the middle least. The CDC's guidance on motion sickness lists avoiding the locations of maximum motion, such as the bow of a ship, and getting a visual horizon reference among the behavioural countermeasures. Higher decks also sway more in a roll than lower ones.</p>
+    <h2>Window or no window?</h2><p>The CDC lists obtaining a visual horizon reference as one of the measures shown to give some protection on ships. An oceanview or balcony cabin lets you see the horizon; an interior cabin does not, though you can head to a low, midship public deck with windows instead.</p>
+    <h2>Lowest cabin decks, ship by ship</h2><div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Lowest cabin decks</th></tr></thead><tbody>{"".join(f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(rng(s["_cab"][:2]))}</td></tr>' for s in SHIPS)}</tbody></table></div>
+    <p class="note">Low decks can share space with dining rooms, kids' clubs or the medical centre, and the lowest forward cabins are near the bow thrusters, so check each ship's page for the trade-offs.</p>
+    <h2>Other things that help</h2><p>Medication and behavioural tips are covered in the CDC's guidance. This page is general information, not medical advice: talk to a doctor or pharmacist about medication before you sail.</p>''',
+          [("Where should I book a cabin if I get seasick?", "Midship on the lowest passenger decks, ideally with a window or balcony so you can see the horizon."),
+           ("Is an aft cabin bad for seasickness?", "Aft is better than forward but usually worse than midship, because the ends of the ship move more when it pitches."),
+           ("Do balcony cabins help with seasickness?", "They can. The CDC lists a visual horizon reference among the countermeasures shown to give some protection on ships, and a balcony or window gives you one.")],
+          [CDC], modified=ADDED2)
 
-    guide("/guides/cruise-cabins-to-avoid/", "Which Cruise Cabins Should I Avoid", "Cruise ship cabins to avoid",
-      "Which cruise cabins to avoid: under the pool deck, over the theatre or nightclub, forward low decks, next to elevators, connecting doors and partial views.", f'''
-<div class="answer"><p><strong>Short answer:</strong> avoid cabins directly under a pool, sports or buffet deck, directly over a theatre, casino or promenade, low and forward near the thrusters, beside elevators or service doors, and any category labelled partial or obstructed view.</p></div>
-<ol class="steps"><li><strong>Under the pool or Lido deck.</strong> Deck chairs, cleaning and set-up start early. Every ship page lists the deck that sits directly under the pools.</li>
-<li><strong>Over the theatre, casino, nightclub or promenade.</strong> These stay busy late. Bass carries upward through the structure.</li>
-<li><strong>Under the running track or sports court.</strong> Footsteps and ball games overhead.</li>
-<li><strong>Low and forward.</strong> Closest to the bow thrusters and anchor gear, which can be loud when docking, and forward cabins feel the most motion.</li>
-<li><strong>Next to elevators, stair landings and crew doors.</strong> Foot traffic and doors banging. Unlabelled blocks on a deck plan are usually service areas.</li>
-<li><strong>Connecting cabins</strong> if you are not travelling with the people next door: the connecting door lets more sound through than a wall.</li>
-<li><strong>Partial or obstructed view.</strong> Usually lifeboats or structure in the way. Lines label these, so read the category name.</li>
-<li><strong>Inward-facing or promenade-view balconies</strong> if you want a sea view. They overlook an inside neighbourhood or promenade instead.</li></ol>
-<h2>Decks directly under the pool, ship by ship</h2><div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Cabin deck under pool, sports or buffet areas</th></tr></thead><tbody>{"".join(f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(rng(s["_pool"])) or "None directly under"}</td></tr>' for s in SHIPS)}</tbody></table></div>''',
-      [("Which cabin is the worst on a cruise ship?", "For most people, a cabin directly under the pool deck or directly above a nightclub or theatre, because of noise. For people prone to seasickness, a low forward cabin."),
-       ("Are cabins near the elevator bad?", "They are convenient but get more foot traffic and noise. A few doors away from the elevator lobby gives you most of the convenience with less noise."),
-       ("What does obstructed view mean on a cruise?", "Something, usually a lifeboat or part of the ship's structure, blocks some of the window or balcony view. Lines price and label these cabins separately.")],
-      [CDC] + [(f'{LINES[s["line"]]["name"]}: {s["name"]} deck plans', s["official"]) for s in SHIPS[6:9]], modified=ADDED2)
+        guide("/guides/cruise-cabins-to-avoid/", "Which Cruise Cabins Should I Avoid", "Cruise ship cabins to avoid",
+          "Which cruise cabins to avoid: under the pool deck, over the theatre or nightclub, forward low decks, next to elevators, connecting doors and partial views.", f'''
+    <div class="answer"><p><strong>Short answer:</strong> avoid cabins directly under a pool, sports or buffet deck, directly over a theatre, casino or promenade, low and forward near the thrusters, beside elevators or service doors, and any category labelled partial or obstructed view.</p></div>
+    <ol class="steps"><li><strong>Under the pool or Lido deck.</strong> Deck chairs, cleaning and set-up start early. Every ship page lists the deck that sits directly under the pools.</li>
+    <li><strong>Over the theatre, casino, nightclub or promenade.</strong> These stay busy late. Bass carries upward through the structure.</li>
+    <li><strong>Under the running track or sports court.</strong> Footsteps and ball games overhead.</li>
+    <li><strong>Low and forward.</strong> Closest to the bow thrusters and anchor gear, which can be loud when docking, and forward cabins feel the most motion.</li>
+    <li><strong>Next to elevators, stair landings and crew doors.</strong> Foot traffic and doors banging. Unlabelled blocks on a deck plan are usually service areas.</li>
+    <li><strong>Connecting cabins</strong> if you are not travelling with the people next door: the connecting door lets more sound through than a wall.</li>
+    <li><strong>Partial or obstructed view.</strong> Usually lifeboats or structure in the way. Lines label these, so read the category name.</li>
+    <li><strong>Inward-facing or promenade-view balconies</strong> if you want a sea view. They overlook an inside neighbourhood or promenade instead.</li></ol>
+    <h2>Decks directly under the pool, ship by ship</h2><div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Cabin deck under pool, sports or buffet areas</th></tr></thead><tbody>{"".join(f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(rng(s["_pool"])) or "None directly under"}</td></tr>' for s in SHIPS)}</tbody></table></div>''',
+          [("Which cabin is the worst on a cruise ship?", "For most people, a cabin directly under the pool deck or directly above a nightclub or theatre, because of noise. For people prone to seasickness, a low forward cabin."),
+           ("Are cabins near the elevator bad?", "They are convenient but get more foot traffic and noise. A few doors away from the elevator lobby gives you most of the convenience with less noise."),
+           ("What does obstructed view mean on a cruise?", "Something, usually a lifeboat or part of the ship's structure, blocks some of the window or balcony view. Lines price and label these cabins separately.")],
+          [CDC] + [(f'{LINES[s["line"]]["name"]}: {s["name"]} deck plans', s["official"]) for s in SHIPS[6:9]], modified=ADDED2)
 
-    rows = "".join(f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(LINES[s["line"]]["short"])}</td><td>{E(rng(s["_quiet"])) or "None"}</td><td>{E(rng(s["_pool"])) or "None"}</td></tr>' for s in SHIPS)
-    guide("/guides/quietest-cruise-cabins/", "Which Cruise Cabin Decks Are Quietest", "The quietest cabin decks on every big cruise ship",
-      f"The quietest cabin decks on {len(SHIPS)} big cruise ships: decks with cabins directly above and below, plus the deck under the pools to avoid.", f'''
-<div class="answer"><p><strong>Short answer:</strong> the quietest cabins are on decks that have other cabin decks directly above and below. This table lists those decks for every ship we cover, plus the cabin deck that sits directly under the pool, sports or buffet areas.</p></div>
-<div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Line</th><th scope="col">Quiet cabin decks</th><th scope="col">Cabin deck under pools/sports</th></tr></thead><tbody>{rows}</tbody></table></div>
-<h2>How we worked it out</h2><p>For each ship we took the deck-by-deck listing of the current deck plan and marked each deck as cabins, public venues or a mix. A cabin deck counts as quiet when the decks directly above and below are also cabin decks. It is a deck-level shortcut: a venue may only fill part of a deck, so a cabin at the far end can still be quiet. Details on our <a href="{u('/methodology/')}">sources and methods</a> page.</p>
-<p>You may cite or link this table with a credit to Which Cabin.</p>''',
-      [("What is the quietest cabin on a cruise ship?", "A midship cabin on a deck with cabin decks directly above and below, a few doors from the elevators and not next to a connecting door or service area."),
-       ("Are higher decks quieter on a cruise ship?", "Not automatically. The top cabin deck is often directly under the pool or sports deck. The quietest decks are usually in the middle of the ship's cabin block.")],
-      [(f'CruiseMapper: {s["name"]} deck plans', DECKS[s["cm"]]["index"]) for s in SHIPS[:4]] + [(f'{LINES[s["line"]]["name"]}: {s["name"]} deck plans', s["official"]) for s in SHIPS[:4]], modified=ADDED2)
+        rows = "".join(f'<tr><td><a href="{u(ship_path(s))}">{E(s["name"])}</a></td><td>{E(LINES[s["line"]]["short"])}</td><td>{E(rng(s["_quiet"])) or "None"}</td><td>{E(rng(s["_pool"])) or "None"}</td></tr>' for s in SHIPS)
+        guide("/guides/quietest-cruise-cabins/", "Which Cruise Cabin Decks Are Quietest", "The quietest cabin decks on every big cruise ship",
+          f"The quietest cabin decks on {len(SHIPS)} big cruise ships: decks with cabins directly above and below, plus the deck under the pools to avoid.", f'''
+    <div class="answer"><p><strong>Short answer:</strong> the quietest cabins are on decks that have other cabin decks directly above and below. This table lists those decks for every ship we cover, plus the cabin deck that sits directly under the pool, sports or buffet areas.</p></div>
+    <div class="tablewrap"><table class="list"><thead><tr><th scope="col">Ship</th><th scope="col">Line</th><th scope="col">Quiet cabin decks</th><th scope="col">Cabin deck under pools/sports</th></tr></thead><tbody>{rows}</tbody></table></div>
+    <h2>How we worked it out</h2><p>For each ship we took the deck-by-deck listing of the current deck plan and marked each deck as cabins, public venues or a mix. A cabin deck counts as quiet when the decks directly above and below are also cabin decks. It is a deck-level shortcut: a venue may only fill part of a deck, so a cabin at the far end can still be quiet. Details on our <a href="{u('/methodology/')}">sources and methods</a> page.</p>
+    <p>You may cite or link this table with a credit to Which Cabin.</p>''',
+          [("What is the quietest cabin on a cruise ship?", "A midship cabin on a deck with cabin decks directly above and below, a few doors from the elevators and not next to a connecting door or service area."),
+           ("Are higher decks quieter on a cruise ship?", "Not automatically. The top cabin deck is often directly under the pool or sports deck. The quietest decks are usually in the middle of the ship's cabin block.")],
+          [(f'CruiseMapper: {s["name"]} deck plans', DECKS[s["cm"]]["index"]) for s in SHIPS[:4]] + [(f'{LINES[s["line"]]["name"]}: {s["name"]} deck plans', s["official"]) for s in SHIPS[:4]], modified=ADDED2)
 
     connect_mid = next_reads("/guides/connecting-cruise-cabins/", [
         ("/guides/cruise-cabins-to-avoid/", "Cabins to avoid", "Connecting doors are one of the noise trade-offs if you are not travelling as a group."),
@@ -794,17 +941,17 @@ def home():
     lines = "".join(f'<li class="card"><h3><a href="{u("/lines/" + k + "/")}">{E(L["name"])}</a></h3><p>' + ", ".join(f'<a href="{u(ship_path(s))}">{E(s["name"])}</a>' for s in SHIPS if s["line"] == k) + '</p></li>' for k, L in LINES.items())
     faqs = [
         ("Which cabin should I book on a cruise?", "Choose the deck first, then the spot on the deck, then the room type. A cabin on a deck with cabins above and below, midship and away from elevators, beats a fancier room under the pool deck."),
-        ("Which deck is the quietest on a cruise ship?", "The quietest cabin decks have other cabin decks directly above and below. Each ship page maps those decks, and the quietest-decks guide lists them for every ship we cover."),
+        ("Which deck is the quietest on a cruise ship?", "The quietest cabin decks usually have other cabin decks directly above and below. Confirm neighbours on the cruise line's published deck plan linked from each ship page. Ship-by-ship quiet-deck tables derived from CruiseMapper are held pending rights review."),
         ("Which cabin is best if I get seasick?", "Book a midship cabin on one of the lowest passenger decks, with a window or balcony if you can, so you can see the horizon."),
     ]
     body = f'''<section class="hero"><h1>Which cabin should you book on your cruise ship?</h1>
-<p class="answer">Deck-by-deck guides to the best cabins and the ones to avoid on {len(SHIPS)} of the biggest cruise ships. We map what is above and below every cabin deck from published deck-by-deck listings, with a link to each line's own deck plan, so you can ask for a quiet cabin before you book.</p>
+<p class="answer">Cabin guides for {len(SHIPS)} of the biggest cruise ships. Each ship page links the cruise line's published deck plan and timestamped facts. CruiseMapper-derived deck noise maps are held as of {HOLD_ASOF_H} pending rights review.</p>
 <p class="btnrow"><a class="btn" href="{u('/ships/')}">Find your ship</a> <a class="btn alt" href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cabin</a></p></section>
 <h2>Ships by cruise line</h2><ul class="cards">{lines}</ul>
 <h2>Guides</h2><ul class="cols"><li><a href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cruise cabin</a></li><li><a href="{u('/guides/quietest-cruise-cabins/')}">The quietest cabin decks on every ship</a></li><li><a href="{u('/guides/best-cabin-for-seasickness/')}">Best cabin location for seasickness</a></li><li><a href="{u('/guides/cruise-cabins-to-avoid/')}">Cruise cabins to avoid</a></li><li><a href="{u('/guides/connecting-cruise-cabins/')}">Connecting cruise cabins</a></li><li><a href="{u('/guides/hump-cabins/')}">What a hump cabin is</a></li><li><a href="{u('/guides/guarantee-cabins/')}">What a guarantee cabin gives up</a></li><li><a href="{u('/guides/cabins-for-five/')}">Cabins that sleep a family of five</a></li></ul>
-<h2>How it works</h2><p>For every ship we take the deck-by-deck listing of the current deck plan, mark each deck as cabins, public venues or a mix, and flag cabin decks that sit directly under pools and sports areas or over bars and theatres. Then we add ship-specific tips and cite every source. We are independent: no cruise line pays for coverage. <a href="{u('/methodology/')}">Sources and methods</a>.</p>
+<h2>How it works</h2><p>We link each line's official deck plan and cite independently sourced ship facts with timestamps. Deck noise maps previously built from CruiseMapper listings are held (not deleted) under a reversible flag. We are independent: no cruise line pays for coverage. <a href="{u('/methodology/')}">Sources and methods</a>.</p>
 {faq_block(faqs)}'''
-    write("/", page("/", "Which Cabin Should I Book on a Cruise", f"Which cabin and deck to book on {len(SHIPS)} big cruise ships, and which to avoid: deck noise maps, seasickness picks and quiet decks.", body, [faq_ld(faqs)], modified=ADDED2))
+    write("/", page("/", "Which Cabin Should I Book on a Cruise", f"Which cabin and deck to book on {len(SHIPS)} big cruise ships: official deck plan links, seasickness tips and rights-held noise maps.", body, [faq_ld(faqs)], modified=HOLD_ASOF if LEGAL_HOLD_CRUISEMAPPER else ADDED2))
 
 def simple(path, title, desc, h1, inner, crumb=None, noindex=False, modified=TODAY):
     write(path, page(path, title, desc, f'<article class="prose"><h1>{E(h1)}</h1>{inner}</article>', None, [("/", "Home"), (path, crumb or h1)], noindex=noindex, modified=modified))
@@ -812,25 +959,38 @@ def simple(path, title, desc, h1, inner, crumb=None, noindex=False, modified=TOD
 def about_legal():
     lines = ", ".join(L["name"] for L in LINES.values())
     simple("/about/", f"About {BRAND}", "What Which Cabin is, how we pick cruise cabin advice and how we check it.", "About Which Cabin", f'''
-<p>Which Cabin is an independent guide to choosing a cabin on the biggest cruise ships. Most cruise sites tell you about the ship; we answer one question: which cabin and deck should you ask for, and which should you avoid?</p>
+<p>Which Cabin is an independent guide to choosing a cabin on the biggest cruise ships. Most cruise sites tell you about the ship; we answer one question: which cabin and deck should you ask for, and which should you avoid? Operator details are on our <a href="{u('/terms/')}">terms</a> and <a href="{u('/privacy/')}">privacy</a> pages.</p>
 <h2>What we cover</h2><p>{len(SHIPS)} ships from {E(lines)}. We add ships when we can check their layout against the line's own deck plan.</p>
-<h2>How we work</h2><p>Every ship page starts from the deck-by-deck layout of the current deck plan, which we turn into an original deck noise map. Ship facts come from cited sources. We write every tip ourselves and leave out anything we cannot verify. See <a href="{u('/methodology/')}">sources and methods</a>.</p>
+<h2>How we work</h2><p>Every ship page links the cruise line's published deck plan and cites ship facts from named sources with timestamps. Deck noise maps previously derived from CruiseMapper listings are held as of {HOLD_ASOF_H} pending written commercial rights. See <a href="{u('/methodology/')}">sources and methods</a>.</p>
 <h2>Independence</h2><p>Which Cabin is not affiliated with, endorsed by or sponsored by any cruise line. Ship and line names are used only to identify the ships we describe.</p>
 <p>Spotted something out of date after a refit? <a href="{u('/contact/')}">Tell us</a> and we will re-check it.</p>''', modified=ADDED2)
+    meth_mod = HOLD_ASOF if LEGAL_HOLD_CRUISEMAPPER else ADDED4
+    meth_deck = (
+        f'<h2>Deck layouts</h2><p>As of {E(HOLD_ASOF_H)}, CruiseMapper-derived deck-by-deck listings previously used for noise maps are held under <code>_legal_hold/cruisemapper/</code> because no written commercial licence was found ({link(CM_TERMS)}, terms checked {E(HOLD_ASOF_H)}). '
+        f'Every ship page links the cruise line\'s own published deck plan. We do not republish held CruiseMapper labels while this hold is on. Historic retrieval dates for the held dataset remain in that folder\'s README.</p>'
+        if LEGAL_HOLD_CRUISEMAPPER else
+        '<h2>Deck layouts</h2><p>For each ship we use the deck-by-deck listing on <a href="https://www.cruisemapper.com/deckplans" rel="nofollow noopener">CruiseMapper</a>, which summarises what is on every deck of the line\'s current deck plan, and we link the cruise line\'s own deck plan page on every ship page. The first 25 ships were checked on 15 Nov 2026, most of the rest on 16 Nov 2026, a further batch on 18 Nov 2026, and selected refit re-checks on 19 Nov 2026. On 20 Nov 2026 we re-checked Carnival Celebration, Carnival Jubilee, Freedom of the Seas and Mariner of the Seas against the line\'s pages, Wikipedia\'s infoboxes and the CruiseMapper deck index. Each ship page shows its own checked date.</p>'
+    )
+    meth_map = (
+        f'<h2>The deck noise map</h2><p>The prior deck noise map feature is held as of {E(HOLD_ASOF_H)}. The sandwich rule (prefer cabin decks with cabins above and below) remains general guidance; apply it on the line\'s published plan, not from held CruiseMapper labels.</p>'
+        if LEGAL_HOLD_CRUISEMAPPER else
+        '<h2>The deck noise map</h2><p>We mark each deck as a cabin deck, a public deck or a mix. A cabin deck is marked quiet (green) when the decks directly above and below are also cabin decks with no listed venues. It is marked amber when it shares space with venues, sits directly below pools, sports, buffet or similar areas, or sits directly above bars, shops, theatres, dining or entertainment. Bridge, medical and crew areas are treated as neutral. This is a deck-level shortcut: a venue may only fill part of a deck, so always look up your exact cabin number on the line\'s deck plan.</p>'
+    )
     simple("/methodology/", f"Sources and Methods | {BRAND}", "Where Which Cabin's deck layouts, ship facts and cabin advice come from, and how the deck noise map is built.", "Sources and methods", f'''
-<h2>Deck layouts</h2><p>For each ship we use the deck-by-deck listing on <a href="https://www.cruisemapper.com/deckplans" rel="nofollow noopener">CruiseMapper</a>, which summarises what is on every deck of the line's current deck plan, and we link the cruise line's own deck plan page on every ship page. The first 25 ships were checked on 15 Nov 2026, most of the rest on 16 Nov 2026, a further batch on 18 Nov 2026, and selected refit re-checks on 19 Nov 2026. On 20 Nov 2026 we re-checked Carnival Celebration, Carnival Jubilee, Freedom of the Seas and Mariner of the Seas against the line's pages, Wikipedia's infoboxes and the CruiseMapper deck index. Each ship page shows its own checked date.</p>
-<h2>The deck noise map</h2><p>We mark each deck as a cabin deck, a public deck or a mix. A cabin deck is marked quiet (green) when the decks directly above and below are also cabin decks with no listed venues. It is marked amber when it shares space with venues, sits directly below pools, sports, buffet or similar areas, or sits directly above bars, shops, theatres, dining or entertainment. Bridge, medical and crew areas are treated as neutral. This is a deck-level shortcut: a venue may only fill part of a deck, so always look up your exact cabin number on the line's deck plan.</p>
-<h2>Ship facts</h2><p>Class, builder, entry into service, gross tonnage and guest capacity come from each ship's Wikipedia infobox (which cites registers and line fact sheets) or the line's own pages, as credited on each page. If a figure was missing or unclear, we left it out.</p>
+{meth_deck}
+{meth_map}
+<h2>Ship facts</h2><p>Class, builder, entry into service, gross tonnage and guest capacity come from each ship's Wikipedia infobox (which cites registers and line fact sheets) or the line's own pages, as credited on each page. Each ship page shows a facts-checked timestamp. If a figure was missing or unclear, we left it out.</p>
 <h2>General advice</h2><p>Motion advice follows the <a href="{CDC[1]}" rel="nofollow noopener">CDC Yellow Book chapter on motion sickness</a>. Other tips (noise from pool decks, elevators, connecting doors, partial-view categories) are our general guidance, not cruise line rules.</p>
-<h2>What we do not do</h2><p>We do not copy deck plan images or cruise line text. Diagrams on this site are our own. We do not publish prices or availability, which change daily.</p>
-<h2>Updates</h2><p>Ships get refitted and categories change. <a href="{u('/contact/')}">Report an error</a> and we will re-check the source.</p>''', "Sources and methods", modified=ADDED4)
+<h2>What we do not do</h2><p>We do not copy deck plan images or cruise line text. We do not display cruise line logos or photos without a licence. We do not publish prices or availability, which change daily.</p>
+<h2>Updates</h2><p>Ships get refitted and categories change. <a href="{u('/contact/')}">Report an error</a> and we will re-check the source.</p>''', "Sources and methods", modified=meth_mod)
     simple("/image-policy/", f"Image Policy | {BRAND}", "How Which Cabin creates and credits images and diagrams.", "Image policy", f'''
-<p>Last updated {TODAY_H}.</p><h2>Diagrams</h2><p>Deck noise maps and charts on Which Cabin are original diagrams generated by us from cited facts. They are not copies of any cruise line's deck plan artwork.</p>
-<h2>Photos</h2><p>We do not use cruise line photos or deck plan images without permission. Article thumbnails are original AI-generated news-photo style images hosted on this site under <code>/assets/</code>, including <code>/assets/connecting-cruise-cabins.jpg</code>, <code>/assets/cruise-hump-cabin.jpg</code>, <code>/assets/cruise-cabin-keycard-door.jpg</code> and <code>/assets/cabins-for-five.jpg</code>.</p>
+<p>Last updated {HOLD_ASOF_H}.</p>
+<h2>Diagrams</h2><p>Deck noise maps previously shown on ship pages were original Which Cabin diagrams built from CruiseMapper-derived deck labels. As of {E(HOLD_ASOF_H)} those diagrams are held (not displayed) under <code>LEGAL_HOLD_CRUISEMAPPER</code> because no written commercial licence to the underlying labels was found. They are not copies of cruise line deck-plan artwork. Any restored diagrams must cite permitted sources only.</p>
+<h2>Photos</h2><p>We do not use cruise line photos or deck plan images without a licence. Article thumbnails are AI-generated illustrations hosted on this site under <code>/assets/</code>, including <code>/assets/connecting-cruise-cabins.jpg</code>, <code>/assets/cruise-hump-cabin.jpg</code>, <code>/assets/cruise-cabin-keycard-door.jpg</code> and <code>/assets/cabins-for-five.jpg</code>. No third-party stock licence file was found in this repository for those assets; the owner should retain generation receipts.</p>
 <h2>AI-generated images</h2><p>Each article thumbnail carries a visible "AI-generated image" credit and a link to this page. The images do not depict real identifiable people and are never presented as a photograph of a named ship or a real cabin on a sailing.</p>
-<h2>Logos and trademarks</h2><p>We do not display cruise line logos. Names are used only to identify ships.</p>
+<h2>Logos and trademarks</h2><p>We do not display cruise line logos. Site <code>logo.png</code>, <code>og.png</code> and <code>favicon.svg</code> are Which Cabin brand marks. Cruise line names are used only to identify ships.</p>
 <h2>Questions</h2><p>If you believe an image on this site uses your work, see our <a href="{u('/copyright/')}">copyright policy</a> or <a href="{u('/contact/')}">contact us</a>.</p>''', "Image policy")
-    contact = f'''<p>Questions, corrections after a refit, or a ship you want us to cover next? Send a message and we will reply by email.</p>
+    contact = f'''<p>Questions, corrections after a refit, or a ship you want us to cover next? Send a message and we will reply by email. Contracting party details are on our <a href="{u('/terms/')}">terms of use</a>.</p>
 <h2>Corrections</h2><p>Include the page address, what looks wrong and, if you can, a link to the cruise line's deck plan that shows it. We update the "checked" date when we re-verify.</p>
 <p class="form-status" id="contact-status" role="status" hidden></p>
 <form class="contact" id="contact-form" action="{FORM_ENDPOINT}" method="POST">
@@ -851,19 +1011,18 @@ def about_legal():
 <h2>Accuracy</h2><p>We work to keep information accurate and cite our sources, but we make no warranty that any information is complete, current or error free.</p>
 <h2>Acceptable use</h2><p>You may view and share links to our pages for personal, non-commercial use. You may not scrape the site in bulk, republish our original text or data compilations without permission, misuse the contact form, or try to disrupt the site.</p>
 <h2>Intellectual property</h2><p>Original text, design, diagrams and data compilations on this site belong to Joshua Israel Ventures LLC. Cruise line and ship names and trademarks belong to their owners and are used only to identify the ships described. Their use does not imply affiliation or endorsement.</p>
-<h2>Third-party links and services</h2><p>We link to cruise line websites, CruiseMapper, Wikipedia, the CDC and other sources, and use third-party services (GitHub Pages, Cloudflare, FormSubmit). We are not responsible for their content or practices.</p>
+<h2>Third-party links and services</h2><p>We link to cruise line websites, Wikipedia, the CDC and other sources, and use third-party services (GitHub Pages, Cloudflare, FormSubmit). CruiseMapper may appear only as a rights/terms citation while related deck listings are held. We are not responsible for third-party content or practices.</p>
 <h2>Disclaimer of warranties and limitation of liability</h2><p>The site is provided "as is" and "as available". To the fullest extent permitted by law, Joshua Israel Ventures LLC disclaims all warranties, express or implied, and will not be liable for any indirect, incidental, special, consequential or punitive damages, or any loss arising from your use of the site or any booking decision. Our total liability for any claim relating to the site is limited to US$100.</p>
 <h2>Indemnity</h2><p>You agree to indemnify Joshua Israel Ventures LLC against claims arising from your misuse of the site or breach of these terms.</p>
 <h2>Governing law</h2><p>These terms are governed by the laws of the State of Florida, United States, without regard to conflict-of-law rules. Any dispute will be resolved in the state or federal courts located in Florida, and you consent to their jurisdiction.</p>
 <h2>Changes</h2><p>We may update these terms. The date above shows the latest version. Questions: use our <a href="{u('/contact/')}">contact form</a>.</p>'''),
-    "/privacy/": ("Privacy Policy", f'''<p>Last updated 19 Nov 2026. This policy explains how Which Cabin (whichcabin.com), a trade name of Joshua Israel Ventures LLC, a Florida limited liability company, handles information.</p>
+    "/privacy/": ("Privacy Policy", f'''<p>Last updated {HOLD_ASOF_H}. This policy explains how Which Cabin (whichcabin.com), a trade name of Joshua Israel Ventures LLC, a Florida limited liability company, handles information.</p>
 <h2>Analytics</h2><p>On whichcabin.com we use Cloudflare Web Analytics and, if you accept, Google Analytics 4.</p>
 <p>Cloudflare Web Analytics counts page views. It does not use cookies or local storage and does not track you across sites. It records basic, aggregated information such as the page visited, referrer, browser type and country. The launch site includes this beacon on every page.</p>
-<p>Google Analytics 4 measures how the site is used. It does not load until you press Accept on the cookie banner, and only when a measurement id is set for the launch build. Before that choice we set Google Consent Mode v2 defaults to denied, including analytics storage, ad storage, ad user data and ad personalisation. If you accept, Google Analytics 4 may set cookies to recognise this browser. If you reject, we do not load it. Ad storage stays denied for now because no ad units are displayed. The Cookie settings link in the footer opens the banner again. We remember the choice in local storage on your device, not in a cookie of our own.</p>
+<p>Google Analytics 4 measures how the site is used. It does not load until you press Accept on the cookie banner, and only when a measurement id is set for the launch build. Before that choice we set Google Consent Mode v2 defaults to denied, including analytics storage, ad storage, ad user data and ad personalisation. If you accept, Google Analytics 4 may set cookies to recognise this browser, and page_location is sent without query strings. If you reject, or if your browser sends Global Privacy Control (Sec-GPC: 1), we treat that as reject and do not load Google Analytics 4. Ad storage stays denied because no ad units are displayed. The Cookie settings link in the footer opens the banner again so you can withdraw consent. We remember the choice in local storage on your device, not in a cookie of our own.</p>
 <h2>Contact form</h2><p>If you use the contact form, your name, email address and message are sent through FormSubmit (formsubmit.co), a form-to-email service, so we can reply. We use them only to respond and keep them only as long as needed.</p>
-<h2>Advertising</h2><p>Which Cabin is preparing for Google AdSense. Pages include Google's AdSense account meta tag and the AdSense script (publisher id {E(ADSENSE_PUB)}), and we publish an <a href="{u('/ads.txt')}">ads.txt</a> file that authorises Google to sell inventory for this site. No ad units are placed on pages yet, so you will not see ads, and Consent Mode keeps ad storage, ad user data and ad personalisation denied.</p>
-<h2>Google advertising cookies and your choices</h2><p>Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads based on your visit to this site and/or other sites on the Internet. You may opt out of personalized advertising by visiting <a href="https://adssettings.google.com/" rel="nofollow noopener">Google Ads Settings</a>. Alternatively, you can opt out of a third-party vendor's use of cookies for personalized advertising at <a href="https://www.aboutads.info/choices/" rel="nofollow noopener">aboutads.info/choices</a>. For more information, see <a href="https://policies.google.com/technologies/partner-sites" rel="nofollow noopener">how Google uses information from sites or apps that use its services</a>.</p>
-<p>When ad units go live, third-party vendors including Google may use cookies to serve ads based on your prior visits to this and other websites. You will be able to opt out of personalised advertising at <a href="https://www.google.com/settings/ads" rel="nofollow noopener" target="_blank">Google Ads Settings</a> and <a href="https://www.aboutads.info/choices/" rel="nofollow noopener" target="_blank">aboutads.info/choices</a>. Where the law requires it (for example in the EEA, the UK and Switzerland), we will ask for consent through a certified consent management platform before any advertising cookies are set, and we will update this policy and the cookie banner before that change.</p>
+<h2>Advertising</h2><p>Which Cabin is preparing for Google AdSense (publisher id {E(ADSENSE_PUB)}). The pages in this build do not include the AdSense script or account meta tag. The repository keeps an empty <a href="{u('/ads.txt')}">ads.txt</a> file while ads are detached. No ad units are placed on pages, and Consent Mode keeps ad storage, ad user data and ad personalisation denied. A Google-certified CMP is not implemented; serving personalised ads in the EEA/UK/CH remains unresolved for the owner.</p>
+<h2>Google advertising cookies and your choices</h2><p>When ad units go live, third-party vendors including Google may use cookies to serve ads based on your prior visits to this and other websites. You will be able to opt out of personalised advertising at <a href="https://www.google.com/settings/ads" rel="nofollow noopener" target="_blank">Google Ads Settings</a> and <a href="https://www.aboutads.info/choices/" rel="nofollow noopener" target="_blank">aboutads.info/choices</a>. Where the law requires it (for example in the EEA, the UK and Switzerland), we will ask for consent through a certified consent management platform before any advertising cookies are set, and we will update this policy and the cookie banner before that change.</p>
 <h2>Cookies</h2><p>Which Cabin does not set its own cookies. Cloudflare Web Analytics does not use cookies. Google Analytics 4 may set cookies only after you accept. You can block or delete cookies in your browser. The site works if you reject analytics. Use Cookie settings in the footer to change your mind, or clear this site's data in your browser to forget the saved choice.</p>
 <h2>Hosting</h2><p>The site is hosted on GitHub Pages, which may log IP addresses for security and operations.</p>
 <h2>Your rights</h2><p>You can ask us to access, correct or delete personal information we hold about you via the <a href="{u('/contact/')}">contact form</a>. Residents of some US states and other countries may have additional rights, which we will honour.</p>
@@ -879,13 +1038,13 @@ def about_legal():
 <h2>Reporting infringement</h2><p>If you believe material on this site infringes your copyright, send a notice through our <a href="{u('/contact/')}">contact form</a> with: (1) your name and contact details; (2) a description of the copyrighted work; (3) the URL of the material on our site; (4) a statement that you have a good-faith belief the use is not authorised by the owner, its agent or the law; (5) a statement, under penalty of perjury, that the information is accurate and you are the owner or authorised to act for the owner; and (6) your physical or electronic signature. We will review notices promptly and remove or disable material where appropriate.</p>
 <h2>Counter-notice</h2><p>If material you provided was removed and you believe this was a mistake, you may send a counter-notice through the contact form with the details required by 17 U.S.C. § 512(g).</p>
 <h2>Repeat infringers</h2><p>We will act against repeat infringement where appropriate.</p>'''),
-    "/ad-disclosure/": ("Advertising and Affiliate Disclosure", f'''<p>Last updated 19 Nov 2026. Which Cabin is free to use. The site is registered with Google AdSense (publisher id {E(ADSENSE_PUB)}) and publishes an <a href="{u('/ads.txt')}">ads.txt</a> file, but no ad units are displayed yet and there are no affiliate links.</p>
-<p>When ads appear they will be clearly separate from our content and labelled. Advertisers will have no influence over our cabin advice. If we add affiliate links, we may earn a commission at no extra cost to you, and we will label those links.</p>
+    "/ad-disclosure/": ("Advertising and Affiliate Disclosure", f'''<p>Last updated {HOLD_ASOF_H}. Which Cabin is free to use. An AdSense publisher id ({E(ADSENSE_PUB)}) is reserved in the build config, but this repository build does not load the AdSense script, keeps <a href="{u('/ads.txt')}">ads.txt</a> empty, and places no ad units. There are no affiliate links.</p>
+<p>When ads appear they will be clearly separate from our content and labelled. Advertisers will have no influence over our cabin advice. A Google-certified CMP is required before personalised ads in the EEA/UK/CH; that remains unresolved. If we add affiliate links, we may earn a commission at no extra cost to you, and we will label those links.</p>
 <h2>Editorial independence</h2><p>No cruise line or travel agency pays for coverage or for changes to our advice. Questions: use our <a href="{u('/contact/')}">contact form</a>.</p>'''),
     }
     for p, (t, inner) in legal.items():
         body = f'<article class="prose"><h1>{E(t)}</h1>{inner}<p class="legal-line">{LEGAL_LINE}</p></article>'
-        legal_modified = ADDED3 if p in ("/privacy/", "/ad-disclosure/") else TODAY
+        legal_modified = HOLD_ASOF if p in ("/privacy/", "/ad-disclosure/") else TODAY
         write(p, page(p, f"{t} | {BRAND}", f"{t} for Which Cabin (whichcabin.com), the independent guide to choosing a cruise cabin.", body, None, [("/", "Home"), (p, t)], modified=legal_modified))
 
 def not_found():
@@ -903,7 +1062,11 @@ def extras():
     open(os.path.join(ROOT, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{url(p)}</loc><lastmod>{m}</lastmod></url>\n" for p, m in PAGES) + "</urlset>\n")
     ll = [f"# {BRAND}", "", f"> Which Cabin (whichcabin.com) tells cruise passengers which cabin and deck to book, and which to avoid, on {len(SHIPS)} of the biggest cruise ships. Each ship page has a deck noise map built from the current deck plan, quiet decks, seasickness picks and cited sources. Checked {TODAY_H}.", "", "Independent; not affiliated with any cruise line. Layouts change; confirm on the line's deck plan.", "", "## Guides",
           f"- [How to choose a cruise cabin]({url('/guides/how-to-choose-a-cruise-cabin/')})", f"- [Quietest cabin decks on every ship]({url('/guides/quietest-cruise-cabins/')})", f"- [Best cabin for seasickness]({url('/guides/best-cabin-for-seasickness/')})", f"- [Cruise cabins to avoid]({url('/guides/cruise-cabins-to-avoid/')})", f"- [Connecting cruise cabins]({url('/guides/connecting-cruise-cabins/')})", f"- [What a hump cabin is]({url('/guides/hump-cabins/')})", f"- [What a guarantee cabin gives up]({url('/guides/guarantee-cabins/')})", f"- [Cabins that sleep a family of five]({url('/guides/cabins-for-five/')})", f"- [Sources and methods]({url('/methodology/')})", "", "## Ships"]
-    for s in SHIPS: ll.append(f"- [{s['name']}]({url(ship_path(s))}) ({LINES[s['line']]['short']}): quiet cabin decks {rng(s['_quiet']) or 'none'}; cabin deck under pools {rng(s['_pool']) or 'none'}")
+    for s in SHIPS:
+        if LEGAL_HOLD_CRUISEMAPPER:
+            ll.append(f"- [{s['name']}]({url(ship_path(s))}) ({LINES[s['line']]['short']}): official deck plan linked; CruiseMapper-derived quiet-deck list held {HOLD_ASOF_H}")
+        else:
+            ll.append(f"- [{s['name']}]({url(ship_path(s))}) ({LINES[s['line']]['short']}): quiet cabin decks {rng(s['_quiet']) or 'none'}; cabin deck under pools {rng(s['_pool']) or 'none'}")
     open(os.path.join(ROOT, "llms.txt"), "w").write("\n".join(ll) + "\n")
     open(os.path.join(ROOT, "favicon.svg"), "w").write(LOGO.replace('width="34" height="34" ', 'xmlns="http://www.w3.org/2000/svg" ').replace(' aria-hidden="true" focusable="false"', ""))
 
