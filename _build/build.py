@@ -10,10 +10,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ships import SHIPS, LINES, SHIP_EXTRA, SHIP_FAQS
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAUNCH = "--launch" in sys.argv
-# Reversible IP hold: CruiseMapper-derived deck labels / noise maps (default ON).
-# Evidence preserved under _legal_hold/cruisemapper/. Set LEGAL_HOLD_CRUISEMAPPER=false only after written commercial rights.
-LEGAL_HOLD_CRUISEMAPPER = os.environ.get("LEGAL_HOLD_CRUISEMAPPER", "true").lower() != "false"
+# Optional hold for protected CruiseMapper *expression* only (default OFF after 1 Jan 2027 owner policy).
+# Public deck/cabin facts stay up with source credit. Set LEGAL_HOLD_CRUISEMAPPER=true only to withhold maps again.
+# Archive copy: _legal_hold/cruisemapper/decks.json
+LEGAL_HOLD_CRUISEMAPPER = os.environ.get("LEGAL_HOLD_CRUISEMAPPER", "false").lower() == "true"
 HOLD_ASOF = "2027-01-01"; HOLD_ASOF_H = "1 Jan 2027"
+POLICY_FACTS = "2027-01-01"; POLICY_FACTS_H = "1 Jan 2027"
 BASE_URL = "https://whichcabin.com/"                 # canonical everywhere, in both modes
 SITE_URL = BASE_URL if LAUNCH else "https://joshuaofisrael.github.io/whichcabin/"
 PREFIX = "" if LAUNCH else "/whichcabin"
@@ -39,12 +41,15 @@ GA4_ID = "G-HSNXLPKVXV"  # Owner pastes a GA4 measurement id (G-XXXXXXXXXX) befo
 FORM_ENDPOINT = "https://formsubmit.co/4497ee41a1200e746e967998473d21da"
 LEGAL_LINE = "© 2026 Joshua Israel Ventures LLC. All rights reserved. Which Cabin is a trade name of Joshua Israel Ventures LLC, a Florida limited liability company."
 E = html.escape
+_DECKS_BUILD = os.path.join(ROOT, "_build", "decks.json")
 _DECKS_HOLD = os.path.join(ROOT, "_legal_hold", "cruisemapper", "decks.json")
-DECKS = {} if LEGAL_HOLD_CRUISEMAPPER else json.load(open(_DECKS_HOLD, encoding="utf-8"))
+_DECKS_PATH = _DECKS_BUILD if os.path.isfile(_DECKS_BUILD) else _DECKS_HOLD
+DECKS = {} if LEGAL_HOLD_CRUISEMAPPER else json.load(open(_DECKS_PATH, encoding="utf-8"))
 PAGES = []
 _GUIDE_SKIP = set()
 CDC = ("CDC Yellow Book: Motion Sickness", "https://www.cdc.gov/yellow-book/hcp/travel-air-sea/motion-sickness.html")
 CM_TERMS = ("CruiseMapper Terms of Use", "https://www.cruisemapper.com/terms-of-use")
+CM_CREDIT = ("CruiseMapper deck plans (deck-by-deck listing; facts credited, not copied as article text)", "https://www.cruisemapper.com/deckplans")
 
 def u(path): return PREFIX + path
 def url(path): return BASE_URL + path.lstrip("/")
@@ -404,6 +409,7 @@ def ship_page(s):
         if facts.get(k): fr.append(f'<tr><th scope="row">{lab}</th><td>{E(facts[k])}</td></tr>')
     fr.append(f'<tr><th scope="row">Cabin decks</th><td>{E(rng([r["num"] for r in cab]))}</td></tr>')
     fr.append(f'<tr><th scope="row">Quiet cabin decks (our analysis)</th><td>{E(rng(qn)) or "None fully enclosed by cabin decks"}</td></tr>')
+    fr.append(f'<tr><th scope="row">Deck / cabin data timestamp</th><td>Deck listing and ship facts checked {E(chk_h)}. Confirm on the line\'s current plan before booking.</td></tr>')
     wiki = (f'Wikipedia: {s["name"]}' if s["slug"] != "msc-world-america" else "Wikipedia: World-class cruise ship", f'https://en.wikipedia.org/wiki/{s["wiki"]}')
     fsrc = facts.get("src") or wiki
     faqs = []
@@ -941,17 +947,17 @@ def home():
     lines = "".join(f'<li class="card"><h3><a href="{u("/lines/" + k + "/")}">{E(L["name"])}</a></h3><p>' + ", ".join(f'<a href="{u(ship_path(s))}">{E(s["name"])}</a>' for s in SHIPS if s["line"] == k) + '</p></li>' for k, L in LINES.items())
     faqs = [
         ("Which cabin should I book on a cruise?", "Choose the deck first, then the spot on the deck, then the room type. A cabin on a deck with cabins above and below, midship and away from elevators, beats a fancier room under the pool deck."),
-        ("Which deck is the quietest on a cruise ship?", "The quietest cabin decks usually have other cabin decks directly above and below. Confirm neighbours on the cruise line's published deck plan linked from each ship page. Ship-by-ship quiet-deck tables derived from CruiseMapper are held pending rights review."),
+        ("Which deck is the quietest on a cruise ship?", "The quietest cabin decks have other cabin decks directly above and below. Each ship page maps those decks, and the quietest-decks guide lists them for every ship we cover."),
         ("Which cabin is best if I get seasick?", "Book a midship cabin on one of the lowest passenger decks, with a window or balcony if you can, so you can see the horizon."),
     ]
     body = f'''<section class="hero"><h1>Which cabin should you book on your cruise ship?</h1>
-<p class="answer">Cabin guides for {len(SHIPS)} of the biggest cruise ships. Each ship page links the cruise line's published deck plan and timestamped facts. CruiseMapper-derived deck noise maps are held as of {HOLD_ASOF_H} pending rights review.</p>
+<p class="answer">Cabin guides for {len(SHIPS)} of the biggest cruise ships: deck noise maps, quiet decks for light sleepers, and the best cabins if you get seasick — with timestamps and source credits.</p>
 <p class="btnrow"><a class="btn" href="{u('/ships/')}">Find your ship</a> <a class="btn alt" href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cabin</a></p></section>
 <h2>Ships by cruise line</h2><ul class="cards">{lines}</ul>
 <h2>Guides</h2><ul class="cols"><li><a href="{u('/guides/how-to-choose-a-cruise-cabin/')}">How to choose a cruise cabin</a></li><li><a href="{u('/guides/quietest-cruise-cabins/')}">The quietest cabin decks on every ship</a></li><li><a href="{u('/guides/best-cabin-for-seasickness/')}">Best cabin location for seasickness</a></li><li><a href="{u('/guides/cruise-cabins-to-avoid/')}">Cruise cabins to avoid</a></li><li><a href="{u('/guides/connecting-cruise-cabins/')}">Connecting cruise cabins</a></li><li><a href="{u('/guides/hump-cabins/')}">What a hump cabin is</a></li><li><a href="{u('/guides/guarantee-cabins/')}">What a guarantee cabin gives up</a></li><li><a href="{u('/guides/cabins-for-five/')}">Cabins that sleep a family of five</a></li></ul>
-<h2>How it works</h2><p>We link each line's official deck plan and cite independently sourced ship facts with timestamps. Deck noise maps previously built from CruiseMapper listings are held (not deleted) under a reversible flag. We are independent: no cruise line pays for coverage. <a href="{u('/methodology/')}">Sources and methods</a>.</p>
+<h2>How it works</h2><p>We restate public deck and cabin facts in our own layout, credit sources (including CruiseMapper deck listings and each line's published plan), and show checked dates. We do not copy deck-plan images or cruise-line photos. We are independent: no cruise line pays for coverage. <a href="{u('/methodology/')}">Sources and methods</a>.</p>
 {faq_block(faqs)}'''
-    write("/", page("/", "Which Cabin Should I Book on a Cruise", f"Which cabin and deck to book on {len(SHIPS)} big cruise ships: official deck plan links, seasickness tips and rights-held noise maps.", body, [faq_ld(faqs)], modified=HOLD_ASOF if LEGAL_HOLD_CRUISEMAPPER else ADDED2))
+    write("/", page("/", "Which Cabin Should I Book on a Cruise", f"Which cabin and deck to book on {len(SHIPS)} big cruise ships: quiet decks, seasickness tips and cabins to avoid.", body, [faq_ld(faqs)], modified=POLICY_FACTS if not LEGAL_HOLD_CRUISEMAPPER else HOLD_ASOF))
 
 def simple(path, title, desc, h1, inner, crumb=None, noindex=False, modified=TODAY):
     write(path, page(path, title, desc, f'<article class="prose"><h1>{E(h1)}</h1>{inner}</article>', None, [("/", "Home"), (path, crumb or h1)], noindex=noindex, modified=modified))
@@ -961,37 +967,37 @@ def about_legal():
     simple("/about/", f"About {BRAND}", "What Which Cabin is, how we pick cruise cabin advice and how we check it.", "About Which Cabin", f'''
 <p>Which Cabin is an independent guide to choosing a cabin on the biggest cruise ships. Most cruise sites tell you about the ship; we answer one question: which cabin and deck should you ask for, and which should you avoid? Operator details are on our <a href="{u('/terms/')}">terms</a> and <a href="{u('/privacy/')}">privacy</a> pages.</p>
 <h2>What we cover</h2><p>{len(SHIPS)} ships from {E(lines)}. We add ships when we can check their layout against the line's own deck plan.</p>
-<h2>How we work</h2><p>Every ship page links the cruise line's published deck plan and cites ship facts from named sources with timestamps. Deck noise maps previously derived from CruiseMapper listings are held as of {HOLD_ASOF_H} pending written commercial rights. See <a href="{u('/methodology/')}">sources and methods</a>.</p>
+<h2>How we work</h2><p>Every ship page links the cruise line's published deck plan and restates public ship and deck facts from named sources with timestamps and credits (including CruiseMapper deck listings where used). See <a href="{u('/methodology/')}">sources and methods</a>.</p>
 <h2>Independence</h2><p>Which Cabin is not affiliated with, endorsed by or sponsored by any cruise line. Ship and line names are used only to identify the ships we describe.</p>
-<p>Spotted something out of date after a refit? <a href="{u('/contact/')}">Tell us</a> and we will re-check it.</p>''', modified=ADDED2)
-    meth_mod = HOLD_ASOF if LEGAL_HOLD_CRUISEMAPPER else ADDED4
+<p>Spotted something out of date after a refit, or need a content takedown review? <a href="{u('/contact/')}">Contact us</a>.</p>''', modified=POLICY_FACTS)
+    meth_mod = HOLD_ASOF if LEGAL_HOLD_CRUISEMAPPER else POLICY_FACTS
     meth_deck = (
         f'<h2>Deck layouts</h2><p>As of {E(HOLD_ASOF_H)}, CruiseMapper-derived deck-by-deck listings previously used for noise maps are held under <code>_legal_hold/cruisemapper/</code> because no written commercial licence was found ({link(CM_TERMS)}, terms checked {E(HOLD_ASOF_H)}). '
         f'Every ship page links the cruise line\'s own published deck plan. We do not republish held CruiseMapper labels while this hold is on. Historic retrieval dates for the held dataset remain in that folder\'s README.</p>'
         if LEGAL_HOLD_CRUISEMAPPER else
-        '<h2>Deck layouts</h2><p>For each ship we use the deck-by-deck listing on <a href="https://www.cruisemapper.com/deckplans" rel="nofollow noopener">CruiseMapper</a>, which summarises what is on every deck of the line\'s current deck plan, and we link the cruise line\'s own deck plan page on every ship page. The first 25 ships were checked on 15 Nov 2026, most of the rest on 16 Nov 2026, a further batch on 18 Nov 2026, and selected refit re-checks on 19 Nov 2026. On 20 Nov 2026 we re-checked Carnival Celebration, Carnival Jubilee, Freedom of the Seas and Mariner of the Seas against the line\'s pages, Wikipedia\'s infoboxes and the CruiseMapper deck index. Each ship page shows its own checked date.</p>'
+        f'<h2>Deck layouts</h2><p>Owner policy {E(POLICY_FACTS_H)}: public facts (deck numbers, venue names on a deck, ship stats, cabin categories) stay up. We restate them in our own layout and words with a source credit and link. For each ship we use the deck-by-deck listing on <a href="https://www.cruisemapper.com/deckplans" rel="nofollow noopener">CruiseMapper</a> (which summarises what is on every deck of the line\'s current plan) and we link the cruise line\'s own deck plan page. We do not copy CruiseMapper article prose, ratings text or deck-plan images. Retrieval: first 25 ships 15 Nov 2026; most others 16 Nov 2026; further batch 18 Nov 2026; selected refit re-checks 19–20 Nov 2026. Each ship page shows its checked date. Archive copy of the factual deck listing: <code>_legal_hold/cruisemapper/decks.json</code>.</p>'
     )
     meth_map = (
         f'<h2>The deck noise map</h2><p>The prior deck noise map feature is held as of {E(HOLD_ASOF_H)}. The sandwich rule (prefer cabin decks with cabins above and below) remains general guidance; apply it on the line\'s published plan, not from held CruiseMapper labels.</p>'
         if LEGAL_HOLD_CRUISEMAPPER else
-        '<h2>The deck noise map</h2><p>We mark each deck as a cabin deck, a public deck or a mix. A cabin deck is marked quiet (green) when the decks directly above and below are also cabin decks with no listed venues. It is marked amber when it shares space with venues, sits directly below pools, sports, buffet or similar areas, or sits directly above bars, shops, theatres, dining or entertainment. Bridge, medical and crew areas are treated as neutral. This is a deck-level shortcut: a venue may only fill part of a deck, so always look up your exact cabin number on the line\'s deck plan.</p>'
+        '<h2>The deck noise map</h2><p>We mark each deck as a cabin deck, a public deck or a mix. A cabin deck is marked quiet (green) when the decks directly above and below are also cabin decks with no listed venues. It is marked amber when it shares space with venues, sits directly below pools, sports, buffet or similar areas, or sits directly above bars, shops, theatres, dining or entertainment. Bridge, medical and crew areas are treated as neutral. This is our own diagram from those facts — not a copy of any cruise line or CruiseMapper artwork. A venue may only fill part of a deck, so always look up your exact cabin number on the line\'s deck plan.</p>'
     )
     simple("/methodology/", f"Sources and Methods | {BRAND}", "Where Which Cabin's deck layouts, ship facts and cabin advice come from, and how the deck noise map is built.", "Sources and methods", f'''
 {meth_deck}
 {meth_map}
 <h2>Ship facts</h2><p>Class, builder, entry into service, gross tonnage and guest capacity come from each ship's Wikipedia infobox (which cites registers and line fact sheets) or the line's own pages, as credited on each page. Each ship page shows a facts-checked timestamp. If a figure was missing or unclear, we left it out.</p>
 <h2>General advice</h2><p>Motion advice follows the <a href="{CDC[1]}" rel="nofollow noopener">CDC Yellow Book chapter on motion sickness</a>. Other tips (noise from pool decks, elevators, connecting doors, partial-view categories) are our general guidance, not cruise line rules.</p>
-<h2>What we do not do</h2><p>We do not copy deck plan images or cruise line text. We do not display cruise line logos or photos without a licence. We do not publish prices or availability, which change daily.</p>
-<h2>Updates</h2><p>Ships get refitted and categories change. <a href="{u('/contact/')}">Report an error</a> and we will re-check the source.</p>''', "Sources and methods", modified=meth_mod)
+<h2>What we do not do</h2><p>We do not copy deck plan images, cruise line photos or logos, or word-for-word CruiseMapper (or other) article text. We do not publish prices or availability, which change daily.</p>
+<h2>Updates and takedowns</h2><p>Ships get refitted and categories change. <a href="{u('/contact/')}">Report an error or request a takedown review</a> and we will re-check the source and remove disputed protected content promptly where appropriate.</p>''', "Sources and methods", modified=meth_mod)
     simple("/image-policy/", f"Image Policy | {BRAND}", "How Which Cabin creates and credits images and diagrams.", "Image policy", f'''
-<p>Last updated {HOLD_ASOF_H}.</p>
-<h2>Diagrams</h2><p>Deck noise maps previously shown on ship pages were original Which Cabin diagrams built from CruiseMapper-derived deck labels. As of {E(HOLD_ASOF_H)} those diagrams are held (not displayed) under <code>LEGAL_HOLD_CRUISEMAPPER</code> because no written commercial licence to the underlying labels was found. They are not copies of cruise line deck-plan artwork. Any restored diagrams must cite permitted sources only.</p>
+<p>Last updated {POLICY_FACTS_H}.</p>
+<h2>Diagrams</h2><p>Deck noise maps and charts on Which Cabin are original diagrams we generate from cited public deck facts. They are not copies of any cruise line's deck-plan artwork and not screenshots of CruiseMapper.</p>
 <h2>Photos</h2><p>We do not use cruise line photos or deck plan images without a licence. Article thumbnails are AI-generated illustrations hosted on this site under <code>/assets/</code>, including <code>/assets/connecting-cruise-cabins.jpg</code>, <code>/assets/cruise-hump-cabin.jpg</code>, <code>/assets/cruise-cabin-keycard-door.jpg</code> and <code>/assets/cabins-for-five.jpg</code>. No third-party stock licence file was found in this repository for those assets; the owner should retain generation receipts.</p>
 <h2>AI-generated images</h2><p>Each article thumbnail carries a visible "AI-generated image" credit and a link to this page. The images do not depict real identifiable people and are never presented as a photograph of a named ship or a real cabin on a sailing.</p>
 <h2>Logos and trademarks</h2><p>We do not display cruise line logos. Site <code>logo.png</code>, <code>og.png</code> and <code>favicon.svg</code> are Which Cabin brand marks. Cruise line names are used only to identify ships.</p>
-<h2>Questions</h2><p>If you believe an image on this site uses your work, see our <a href="{u('/copyright/')}">copyright policy</a> or <a href="{u('/contact/')}">contact us</a>.</p>''', "Image policy")
+<h2>Questions</h2><p>If you believe an image on this site uses your work, see our <a href="{u('/copyright/')}">copyright policy</a> or <a href="{u('/contact/')}">contact us</a> for corrections and takedown requests.</p>''', "Image policy")
     contact = f'''<p>Questions, corrections after a refit, or a ship you want us to cover next? Send a message and we will reply by email. Contracting party details are on our <a href="{u('/terms/')}">terms of use</a>.</p>
-<h2>Corrections</h2><p>Include the page address, what looks wrong and, if you can, a link to the cruise line's deck plan that shows it. We update the "checked" date when we re-verify.</p>
+<h2>Corrections and takedown requests</h2><p>Use this form to report a factual error or to request review and removal of disputed content (for example, a photo, logo, or word-for-word text you believe is yours). Include the page address and, if you can, a link to the correct source. We review and remove disputed protected content promptly where appropriate. For formal copyright notices, see our <a href="{u('/copyright/')}">copyright policy</a>.</p>
 <p class="form-status" id="contact-status" role="status" hidden></p>
 <form class="contact" id="contact-form" action="{FORM_ENDPOINT}" method="POST">
 <input type="hidden" name="_subject" value="Which Cabin contact"><input type="hidden" name="_template" value="table">
@@ -1011,7 +1017,7 @@ def about_legal():
 <h2>Accuracy</h2><p>We work to keep information accurate and cite our sources, but we make no warranty that any information is complete, current or error free.</p>
 <h2>Acceptable use</h2><p>You may view and share links to our pages for personal, non-commercial use. You may not scrape the site in bulk, republish our original text or data compilations without permission, misuse the contact form, or try to disrupt the site.</p>
 <h2>Intellectual property</h2><p>Original text, design, diagrams and data compilations on this site belong to Joshua Israel Ventures LLC. Cruise line and ship names and trademarks belong to their owners and are used only to identify the ships described. Their use does not imply affiliation or endorsement.</p>
-<h2>Third-party links and services</h2><p>We link to cruise line websites, Wikipedia, the CDC and other sources, and use third-party services (GitHub Pages, Cloudflare, FormSubmit). CruiseMapper may appear only as a rights/terms citation while related deck listings are held. We are not responsible for third-party content or practices.</p>
+<h2>Third-party links and services</h2><p>We link to cruise line websites, Wikipedia, the CDC, CruiseMapper (as a credited source for deck-by-deck facts) and other sources, and use third-party services (GitHub Pages, Cloudflare, FormSubmit). We are not responsible for third-party content or practices.</p>
 <h2>Disclaimer of warranties and limitation of liability</h2><p>The site is provided "as is" and "as available". To the fullest extent permitted by law, Joshua Israel Ventures LLC disclaims all warranties, express or implied, and will not be liable for any indirect, incidental, special, consequential or punitive damages, or any loss arising from your use of the site or any booking decision. Our total liability for any claim relating to the site is limited to US$100.</p>
 <h2>Indemnity</h2><p>You agree to indemnify Joshua Israel Ventures LLC against claims arising from your misuse of the site or breach of these terms.</p>
 <h2>Governing law</h2><p>These terms are governed by the laws of the State of Florida, United States, without regard to conflict-of-law rules. Any dispute will be resolved in the state or federal courts located in Florida, and you consent to their jurisdiction.</p>
@@ -1034,7 +1040,8 @@ def about_legal():
 <h2>No medical or professional advice</h2><p>Seasickness and other tips are general information. Talk to a doctor or pharmacist about motion sickness medication. Descriptions of noise and suitability are our opinions to help planning.</p>
 <h2>Accuracy and corrections</h2><p>We cite our sources and leave out what we cannot verify, but errors can happen. Please <a href="{u('/contact/')}">report errors</a> and we will correct verified mistakes promptly.</p>
 <h2>Limitation of liability</h2><p>To the extent permitted by law, Joshua Israel Ventures LLC is not liable for any loss arising from reliance on this site. See our <a href="{u('/terms/')}">terms of use</a>.</p>'''),
-    "/copyright/": ("Copyright and DMCA Policy", f'''<p>Last updated {D}. Original text, design, diagrams and data compilations on Which Cabin are owned by Joshua Israel Ventures LLC. Facts are cited to their sources. The site uses no cruise line photos or deck plan images; see our <a href="{u('/image-policy/')}">image policy</a>.</p>
+    "/copyright/": ("Copyright and DMCA Policy", f'''<p>Last updated {POLICY_FACTS_H}. Original text, design, diagrams and data compilations on Which Cabin are owned by Joshua Israel Ventures LLC. Public facts are restated in our own words with source credits. The site uses no cruise line photos or deck plan images; see our <a href="{u('/image-policy/')}">image policy</a>.</p>
+<h2>Corrections and takedown requests</h2><p>Use our <a href="{u('/contact/')}">contact form</a> to request a correction or the review and removal of disputed content. We review and remove disputed protected material promptly where appropriate.</p>
 <h2>Reporting infringement</h2><p>If you believe material on this site infringes your copyright, send a notice through our <a href="{u('/contact/')}">contact form</a> with: (1) your name and contact details; (2) a description of the copyrighted work; (3) the URL of the material on our site; (4) a statement that you have a good-faith belief the use is not authorised by the owner, its agent or the law; (5) a statement, under penalty of perjury, that the information is accurate and you are the owner or authorised to act for the owner; and (6) your physical or electronic signature. We will review notices promptly and remove or disable material where appropriate.</p>
 <h2>Counter-notice</h2><p>If material you provided was removed and you believe this was a mistake, you may send a counter-notice through the contact form with the details required by 17 U.S.C. § 512(g).</p>
 <h2>Repeat infringers</h2><p>We will act against repeat infringement where appropriate.</p>'''),
@@ -1044,7 +1051,7 @@ def about_legal():
     }
     for p, (t, inner) in legal.items():
         body = f'<article class="prose"><h1>{E(t)}</h1>{inner}<p class="legal-line">{LEGAL_LINE}</p></article>'
-        legal_modified = HOLD_ASOF if p in ("/privacy/", "/ad-disclosure/") else TODAY
+        legal_modified = POLICY_FACTS if p in ("/privacy/", "/ad-disclosure/", "/copyright/") else TODAY
         write(p, page(p, f"{t} | {BRAND}", f"{t} for Which Cabin (whichcabin.com), the independent guide to choosing a cruise cabin.", body, None, [("/", "Home"), (p, t)], modified=legal_modified))
 
 def not_found():
