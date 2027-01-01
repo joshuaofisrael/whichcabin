@@ -34,7 +34,8 @@ CruiseMapper ToU (https://www.cruisemapper.com/terms-of-use, checked 2027-01-01)
 
 ## Net diff size (vs `origin/main`)
 
-Recorded after this revision commit (see `git diff --stat origin/main...HEAD`). Prior hold-only revision removed large ship HTML bodies; this revision restores them while keeping consent/privacy/report artifacts.
+`git diff --shortstat origin/main...HEAD` after restore commit `f11046a`: **126 files changed, 7816 insertions(+), 467 deletions(-)**.  
+Icon ship page ~21.8 KB (≈ main ~21.5 KB; prior hold build had cut it to ~13.5 KB). Extra bulk vs main is mainly consent/privacy tooling, `LEGAL_GATE_REPORT.md`, `license-manifest.csv`, dual `_build/decks.json` + archive copy under `_legal_hold/`, and methodology/contact copy — not fact deletion.
 
 ## Tests run
 
